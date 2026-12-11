@@ -1,8 +1,10 @@
 import * as BB from './baseball.mjs';
 import * as TJ from './ttakji.mjs';
+import * as YUT from './yut.mjs';
+import * as YutRoom from './yut-room.js';
 
-const GRACE_MS = 120_000; // 재접속 유예 2분
-const ROOM_TTL_MS = 1_800_000; // 방 유지 30분
+export const GRACE_MS = 120_000; // 재접속 유예 2분
+export const ROOM_TTL_MS = 1_800_000; // 방 유지 30분
 const TURN_TIME_MS = 30_000; // 턴 제한 시간 (로컬/AI 모드와 동일)
 // 시간 초과 시 "턴만 넘기기"가 게임 규칙과 맞는 게임만 켠다.
 // 체스처럼 매 턴 반드시 기물을 움직여야 하는 게임은 턴만 건너뛰면 규칙이 깨진다.
@@ -55,6 +57,8 @@ export class RoomDO {
     if (msg.type === 'throw') return this.onThrow(ws, msg);
     if (msg.type === 'hit') return this.onHit(ws, msg);
     if (msg.type === 'secret' || msg.type === 'guess') return this.onBaseball(ws, msg);
+    // 윷놀이(2~4명) 방 전용: 방장의 시작
+    if (msg.type === 'start' && ws.deserializeAttachment()?.yut) return YutRoom.start(this, ws);
     if (msg.type === 'leave') return this.onLeave(ws);
     if (msg.type === 'rematch') return this.onRematch(ws);
   }
@@ -73,6 +77,12 @@ export class RoomDO {
     if (msg.seq !== seq + 1) return reject('SEQ_MISMATCH');
     if (color !== turn) return reject('NOT_YOUR_TURN');
     if (msg.move?.cell && occupied.has(msg.move.cell)) return reject('CELL_TAKEN');
+    // 윷놀이(2~4명): 나간 자리로 차례를 넘기지 않고, 판 상태의 참가자 목록은 서버가 정한다.
+    if (room.get('gameId') === YUT.GAME_ID) {
+      const fixed = YUT.sanitizeMove(await this.ctx.storage.get('players'), msg.move);
+      if (fixed.error) return reject(fixed.error);
+      msg.move = { ...msg.move, nextTurn: fixed.nextTurn, state: fixed.state };
+    }
 
     if (msg.move?.cell) occupied.add(msg.move.cell);
     // 대부분의 게임은 매 수마다 턴이 자동으로 넘어가지만, 리버시처럼 "둘 곳이 없으면
@@ -189,6 +199,7 @@ export class RoomDO {
   // 대국 종료 후 "나가기": 접속 끊김(재접속 유예)과 달리 자리를 즉시 비운다.
   // 남은 플레이어는 새 상대를 기다리는 대기방으로 돌아간다(같은 방 코드 유지).
   async onLeave(ws) {
+    if (ws.deserializeAttachment()?.yut) return YutRoom.leave(this, ws);
     const { color } = ws.deserializeAttachment() ?? {};
     if (!color) return;
 
@@ -226,6 +237,7 @@ export class RoomDO {
   // 두 요청이 거의 동시에 도착하면 get→put 사이에 서로 끼어들 수 있어
   // (둘 다 상대의 ready를 못 본 채로 판정) blockConcurrencyWhile로 원자적으로 묶는다.
   async onRematch(ws) {
+    if (ws.deserializeAttachment()?.yut) return YutRoom.rematch(this, ws);
     const { color } = ws.deserializeAttachment() ?? {};
     if (!color) return;
 
@@ -295,14 +307,16 @@ export class RoomDO {
 
   async alarm() {
     const r = await this.ctx.storage.get([
-      'status', 'graceDeadline', 'roomExpiresAt', 'turnDeadline', 'turn', 'seq',
+      'status', 'graceDeadline', 'roomExpiresAt', 'turnDeadline', 'turn', 'seq', 'gameId',
     ]);
     const now = Date.now();
     const status = r.get('status');
     const grace = r.get('graceDeadline');
 
+    // 윷놀이(2~4명)는 판을 끝내지 않고 유예가 지난 자리만 뺀다(yut-room.js).
+    if (r.get('gameId') === YUT.GAME_ID) await YutRoom.expireSeats(this, now);
     // 유예 마감이 먼저 도래한 경우
-    if (status === 'paused' && grace != null && now >= grace) {
+    else if (status === 'paused' && grace != null && now >= grace) {
       await this.ctx.storage.put({ status: 'finished', graceDeadline: null, turnDeadline: null });
       this.broadcast({ type: 'status', status: 'finished', reason: 'OPPONENT_LEFT' });
       await this.rescheduleAlarm();
@@ -331,6 +345,7 @@ export class RoomDO {
   }
 
   async webSocketClose(ws) {
+    if (ws.deserializeAttachment()?.yut) return YutRoom.close(this, ws);
     const { color } = ws.deserializeAttachment() ?? {};
     if (!color) return;
 
@@ -364,6 +379,8 @@ export class RoomDO {
       await this.ctx.storage.deleteAll(); // 오타 코드로 생긴 빈 방 정리
       return;
     }
+    // 윷놀이는 2~4명 방이라 입장 규칙이 다르다(yut-room.js).
+    if ((await this.ctx.storage.get('gameId')) === YUT.GAME_ID) return YutRoom.join(this, ws, token);
 
     // 좌석 배정(읽기→계산→쓰기)이 원자적이지 않으면, 두 사람이 공유 링크를 받고
     // 거의 동시에 접속할 때 get→put 사이에 서로 끼어들어 상대의 좌석 배정을
@@ -475,8 +492,11 @@ export class RoomDO {
       // 전달돼야 한다 — 없으면 기존 게임과 동일하게 null.
       // 숫자야구는 클라이언트가 보낸 값 중 자릿수만 쓴다(단계·기록은 서버가 정한다).
       state: gameId === BB.GAME_ID ? BB.initialState(initialState?.digits)
-        : gameId === TJ.GAME_ID ? TJ.initialState() : (initialState ?? null),
-      players: { black: { token, connected: false }, white: null },
+        : gameId === TJ.GAME_ID ? TJ.initialState()
+        : gameId === YUT.GAME_ID ? YUT.lobbyState(initialState?.rule) : (initialState ?? null),
+      players: gameId === YUT.GAME_ID ? YUT.emptyPlayers(token) : { black: { token, connected: false }, white: null },
+      // 윷놀이: 방장이 고른 규칙(기본/도깨비). 판 시작·재대결 상태를 만들 때 쓴다.
+      ...(gameId === YUT.GAME_ID && { rule: YUT.lobbyState(initialState?.rule).rule }),
       lastActivityAt: Date.now(),
       roomExpiresAt: Date.now() + ROOM_TTL_MS,
       graceDeadline: null,

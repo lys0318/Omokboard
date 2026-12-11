@@ -17,11 +17,11 @@
       gtag('config', 'G-CSJW29VD6X');
     </script>
     <title>윷놀이 게임 - 오목보드 | 무료 온라인 윷놀이</title>
-    <meta name="description" content="무료 온라인 윷놀이. 도·개·걸·윷·모를 던져 말 4개를 먼저 완주시키세요. 지름길·잡기·업기 구현, AI·2인 대전, 설치 없이 바로.">
+    <meta name="description" content="무료 온라인 윷놀이. 도·개·걸·윷·모를 던져 말 4개를 먼저 완주시키세요. 지름길·잡기·업기 구현, AI 대전, 최대 4명 온라인·같은 기기 대전, 설치 없이 바로.">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="오목보드">
     <meta property="og:title" content="윷놀이 게임 - 오목보드">
-    <meta property="og:description" content="무료 온라인 윷놀이. AI 대전과 2인 대전 지원.">
+    <meta property="og:description" content="무료 온라인 윷놀이. AI 대전, 최대 4명 온라인·같은 기기 대전 지원.">
     <meta property="og:url" content="https://omokboard.com/yut">
     <meta property="og:image" content="https://omokboard.com/og/yut.png">
     <meta property="og:image:width" content="1200">
@@ -61,6 +61,16 @@
         .yut-scores { display: flex; gap: 1.2rem; font-weight: 700; font-size: 0.9rem; }
         #yut-p1-info { color: #ef4444; }
         #yut-p2-info { color: #3b82f6; }
+        #yut-p3-info { color: #22c55e; }
+        #yut-p4-info { color: #eab308; }
+        .me-tag { margin-left:0.4rem;padding:0.1rem 0.5rem;border-radius:1rem;background:var(--accent-blue);color:var(--on-yellow);font-size:0.75rem;font-weight:700; }
+        /* 3~4명: 상태 문구를 위 한 줄로, 참가자는 아래에 줄 바꿈으로 */
+        .game-info.yut-many { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 0.5rem 1.25rem; padding: 0.9rem 1rem; }
+        .game-info.yut-many .status-center { order: -1; flex-basis: 100%; margin-bottom: 0.25rem; }
+        #room-players { list-style: none; margin: 0.75rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; align-items: center; }
+        #room-players li { display: flex; align-items: center; gap: 0.5rem; font-weight: 700; }
+        #room-players .dot { width: 14px; height: 14px; border-radius: 50%; }
+        #room-players .tag { font-size: 0.75rem; font-weight: 600; color: var(--text-muted); }
     </style>
     <script type="application/ld+json">
     {
@@ -69,7 +79,7 @@
         {
           "@type": "VideoGame",
           "name": "윷놀이 게임",
-          "description": "무료 온라인 윷놀이. 도·개·걸·윷·모를 던져 말 4개를 먼저 완주시키세요. 지름길·잡기·업기 구현, AI 대전과 2인 대전 지원. 설치 없이 브라우저에서 바로.",
+          "description": "무료 온라인 윷놀이. 도·개·걸·윷·모를 던져 말 4개를 먼저 완주시키세요. 지름길·잡기·업기 구현, AI 대전, 최대 4명 온라인·같은 기기 대전 지원. 설치 없이 브라우저에서 바로.",
           "url": "https://omokboard.com/yut",
           "image": "https://omokboard.com/og/yut.png",
           "inLanguage": "ko",
@@ -133,6 +143,14 @@
         "@type": "Answer",
         "text": "꼭 그렇지는 않습니다. 상대에게 잡히기 직전인 칸에 내 말이 서 있다면, 빽도로 한 칸 물러나는 게 오히려 그 칸을 피하는 방어 수단이 될 수 있습니다."
       }
+    },
+    {
+      "@type": "Question",
+      "name": "몇 명까지 할 수 있나요?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "온라인 대전과 같은 기기 대전은 2명부터 4명까지 할 수 있습니다. 온라인은 방장이 시작을 누르면 모인 사람끼리 시작하고, 판 도중에 누가 나가도 남은 사람끼리 이어 갑니다. AI 대전은 1대1입니다."
+      }
     }
   ]
 }
@@ -172,8 +190,8 @@
                 <div class="mode-buttons">
                     <button class="mode-btn" id="yut-pvp-btn">
                         <span class="mode-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></svg></span>
-                        <span class="mode-label" data-i18n="mode.pvp">1:1 하기</span>
-                        <span class="mode-desc" data-i18n="mode.pvp.desc">친구와 대결</span>
+                        <span class="mode-label"><span class="ko-only">같은 기기에서</span><span class="en-only" style="display:none;">Same Device</span></span>
+                        <span class="mode-desc"><span class="ko-only">2~4명이 번갈아</span><span class="en-only" style="display:none;">2–4 players, one device</span></span>
                     </button>
                     <button class="mode-btn" id="yut-ai-select-btn">
                         <span class="mode-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg></span>
@@ -187,6 +205,24 @@
                     </button>
                 </div>
                 <a href="/" class="mode-back-btn" style="margin-top:2.75rem;"><span class="ko-only">← 홈으로</span><span class="en-only" style="display:none;">← Home</span></a>
+            </div>
+            <div id="yut-step-count" class="hidden">
+                <p class="mode-subtitle"><span class="ko-only">몇 명이 할까요?</span><span class="en-only" style="display:none;">How many players?</span></p>
+                <div class="mode-buttons">
+                    <button class="mode-btn" id="yut-count-2">
+                        <span class="mode-label"><span class="ko-only">2명</span><span class="en-only" style="display:none;">2 Players</span></span>
+                        <span class="mode-desc"><span class="ko-only">빨강·파랑</span><span class="en-only" style="display:none;">Red, Blue</span></span>
+                    </button>
+                    <button class="mode-btn" id="yut-count-3">
+                        <span class="mode-label"><span class="ko-only">3명</span><span class="en-only" style="display:none;">3 Players</span></span>
+                        <span class="mode-desc"><span class="ko-only">빨강·파랑·초록</span><span class="en-only" style="display:none;">Red, Blue, Green</span></span>
+                    </button>
+                    <button class="mode-btn" id="yut-count-4">
+                        <span class="mode-label"><span class="ko-only">4명</span><span class="en-only" style="display:none;">4 Players</span></span>
+                        <span class="mode-desc"><span class="ko-only">빨강·파랑·초록·노랑</span><span class="en-only" style="display:none;">Red, Blue, Green, Yellow</span></span>
+                    </button>
+                </div>
+                <button class="mode-back-btn" id="yut-count-back"><span class="ko-only">← 뒤로</span><span class="en-only" style="display:none;">← Back</span></button>
             </div>
             <div id="yut-step-online" class="hidden">
                 <p class="mode-subtitle"><span class="ko-only">온라인 대전</span><span class="en-only" style="display:none;">Online Match</span></p>
@@ -241,7 +277,7 @@
                 <div class="player active" id="yut-player-p1">
                     <div class="stone-preview" style="background:radial-gradient(circle at 35% 35%,#ff7070,#b91c1c);"></div>
                     <span class="player-name" id="yut-p1-info"><span class="ko-only">나 0/4</span><span class="en-only" style="display:none;">You 0/4</span></span>
-                    <span id="me-black" class="hidden" style="margin-left:0.4rem;padding:0.1rem 0.5rem;border-radius:1rem;background:var(--accent-blue);color:var(--on-yellow);font-size:0.75rem;font-weight:700;">
+                    <span id="me-black" class="me-tag hidden">
                         <span class="ko-only">나</span><span class="en-only" style="display:none;">Me</span>
                     </span>
                 </div>
@@ -251,7 +287,21 @@
                 <div class="player" id="yut-player-p2">
                     <div class="stone-preview" style="background:radial-gradient(circle at 35% 35%,#70b0ff,#1d4ed8);"></div>
                     <span class="player-name" id="yut-p2-info"><span class="ko-only">상대 0/4</span><span class="en-only" style="display:none;">AI 0/4</span></span>
-                    <span id="me-white" class="hidden" style="margin-left:0.4rem;padding:0.1rem 0.5rem;border-radius:1rem;background:var(--accent-blue);color:var(--on-yellow);font-size:0.75rem;font-weight:700;">
+                    <span id="me-white" class="me-tag hidden">
+                        <span class="ko-only">나</span><span class="en-only" style="display:none;">Me</span>
+                    </span>
+                </div>
+                <div class="player hidden" id="yut-player-p3">
+                    <div class="stone-preview" style="background:radial-gradient(circle at 35% 35%,#86efac,#15803d);"></div>
+                    <span class="player-name" id="yut-p3-info"><span class="ko-only">초록 0/4</span><span class="en-only" style="display:none;">Green 0/4</span></span>
+                    <span id="me-green" class="me-tag hidden">
+                        <span class="ko-only">나</span><span class="en-only" style="display:none;">Me</span>
+                    </span>
+                </div>
+                <div class="player hidden" id="yut-player-p4">
+                    <div class="stone-preview" style="background:radial-gradient(circle at 35% 35%,#fde047,#a16207);"></div>
+                    <span class="player-name" id="yut-p4-info"><span class="ko-only">노랑 0/4</span><span class="en-only" style="display:none;">Yellow 0/4</span></span>
+                    <span id="me-yellow" class="me-tag hidden">
                         <span class="ko-only">나</span><span class="en-only" style="display:none;">Me</span>
                     </span>
                 </div>
@@ -371,6 +421,7 @@
                         <li><strong>업은 말도 잡히나요?</strong> 네. 업힌 말 무더기가 잡히면 그 말들이 모두 출발점으로 돌아갑니다.</li>
                         <li><strong>빽도가 나오면 어떻게 되나요?</strong> 판에 있는 내 말 하나를 1칸 뒤로 이동합니다. 아직 낸 말이 없다면 이 결과는 쓸 수 없어 다른 말을 움직이거나 턴이 넘어갑니다.</li>
                         <li><strong>빽도는 손해이기만 한가요?</strong> 꼭 그렇지는 않습니다. 상대에게 잡히기 직전인 칸에 내 말이 서 있다면, 빽도로 한 칸 물러나는 게 오히려 그 칸을 피하는 방어 수단이 될 수 있습니다.</li>
+                        <li><strong>몇 명까지 할 수 있나요?</strong> 온라인 대전과 같은 기기 대전은 2명부터 4명까지 할 수 있습니다. 온라인은 방장이 시작을 누르면 모인 사람끼리 시작하고, 판 도중에 누가 나가도 남은 사람끼리 이어 갑니다. AI 대전은 1대1입니다.</li>
                     </ul>
                 </section>
             
@@ -463,6 +514,7 @@
                         <li><strong>Can a stack of mal be captured together?</strong> Yes. Capturing a stack sends every mal in it back to the start at once.</li>
                         <li><strong>What happens when I roll Backdo?</strong> One of your mal already on the board moves back one space. If you have no mal on the board yet, this result can't be used. You'll move a different mal instead, or your turn passes if nothing else is available.</li>
                         <li><strong>Is Backdo always a loss?</strong> Not necessarily. If one of your mal is sitting right where an opponent could capture it next, retreating one space with Backdo can actually be a defensive move that saves it.</li>
+                        <li><strong>How many people can play?</strong> Online and same-device games take 2 to 4 players. Online, the game starts when the host presses Start, and if someone leaves mid-game the rest keep playing. Games against the AI are one-on-one.</li>
                     </ul>
                 </section>
             
@@ -522,6 +574,9 @@
                 </button>
             </div>
             <div id="room-count" style="font-weight:700;font-size:1.15rem;color:var(--accent-blue);"></div>
+            <ul id="room-players"></ul>
+            <button id="room-start-btn" class="btn primary hidden" style="min-height:48px;width:100%;margin-top:1.25rem;" disabled data-i18n="yut.lobby.start">시작</button>
+            <p id="room-wait-host" class="hidden" style="margin-top:1rem;color:var(--text-muted);font-size:0.9rem;" data-i18n="yut.lobby.waitHost">방장이 시작하기를 기다리는 중입니다.</p>
             <p style="margin-top:1.5rem;">
                 <a href="/" style="color:var(--text-muted);font-size:0.85rem;text-decoration:none;">
                     <span class="ko-only">← 홈으로</span><span class="en-only" style="display:none;">← Home</span>
@@ -531,17 +586,21 @@
     </div>
 
     <script src="lang.js?v=13"></script>
-    <script src="yut.js?v=7"></script>
-    <script src="/adapters/yut.js?v=1"></script>
-    <script src="/multiplayer.js?v=5"></script>
+    <script src="yut.js?v=8"></script>
+    <script src="/adapters/yut.js?v=2"></script>
+    <script src="/multiplayer.js?v=6"></script>
     <script>
-    // 온라인 대전 진입점. 기존 AI·2인 모드는 건드리지 않는다.
+    // 온라인 대전 진입점(2~4명). 같은 기기·AI 모드는 건드리지 않는다.
     (function () {
       const panel = document.getElementById("room-panel");
       const statusEl = document.getElementById("room-status");
       const codeRow = document.getElementById("room-code-row");
       const codeEl = document.getElementById("room-code");
       const countEl = document.getElementById("room-count");
+      const playersEl = document.getElementById("room-players");
+      const startBtn = document.getElementById("room-start-btn");
+      const waitHostEl = document.getElementById("room-wait-host");
+      let mySeat = null;
       const onlineEndgame = document.getElementById("online-endgame");
       const modalResetBtn = document.getElementById("yut-modal-reset");
       const rematchBtn = document.getElementById("online-rematch-btn");
@@ -559,7 +618,10 @@
         opponent_back: t("online.opponentBack"),
       };
       const ERR = {
-        ROOM_FULL: t("online.err.roomFull"),
+        ROOM_FULL: t("online.err.roomFull4"),
+        ALREADY_STARTED: t("online.err.alreadyStarted"),
+        NOT_HOST: t("online.err.notHost"),
+        NEED_PLAYERS: t("online.err.needPlayers"),
         ROOM_NOT_FOUND: t("online.err.roomNotFound"),
         WRONG_GAME: t("online.err.wrongGame"),
         NOT_YOUR_TURN: t("online.err.notYourTurn"),
@@ -574,13 +636,11 @@
       const ui = {
         onStatus(status, info) {
           if (status === "playing") {
-            countEl.textContent = "2 / 2";
             statusEl.textContent = t("online.starting");
             setTimeout(() => panel.classList.add("hidden"), 700);
             return;
           }
           if (status === "waiting") {
-            countEl.textContent = "1 / 2";
             panel.classList.remove("hidden");
             winOverlay.classList.add("hidden");
           }
@@ -590,7 +650,6 @@
           shareLink = url;
           codeEl.textContent = code;
           codeRow.classList.remove("hidden");
-          countEl.textContent = "1 / 2";
         },
         onError(code) {
           statusEl.textContent = ERR[code] || code;
@@ -604,11 +663,37 @@
           endgameStatusEl.textContent = "";
           winOverlay.classList.add("hidden");
         },
-        // 방(DO) 좌석 라벨은 오목 기준이라 "black"이 선공이다. 윷놀이는 빨강(p1)이
-        // 선공이므로 좌석 "black" == 빨강, 좌석 "white" == 파랑으로 매핑해 표시한다.
+        // 방 좌석 black·white·green·yellow == 빨강·파랑·초록·노랑(YUT_KEY_OF, yut.js)
         onColor(seatColor) {
-          document.getElementById("me-black").classList.toggle("hidden", seatColor !== "black");
-          document.getElementById("me-white").classList.toggle("hidden", seatColor !== "white");
+          mySeat = seatColor;
+          for (const s of ["black", "white", "green", "yellow"]) {
+            document.getElementById("me-" + s).classList.toggle("hidden", seatColor !== s);
+          }
+        },
+        // 로비: 모인 사람 목록. 방장만 시작할 수 있고, 2명 이상이어야 켜진다.
+        onLobby(seats, host) {
+          const en = window.i18n.getLang() === "en";
+          countEl.textContent = seats.length + " / 4";
+          playersEl.replaceChildren(...seats.map((s) => {
+            const c = YUT_COLORS[YUT_KEY_OF[s]];
+            const li = document.createElement("li");
+            const dot = document.createElement("span");
+            dot.className = "dot";
+            dot.style.background = c.fill;
+            const tags = [s === host && t("yut.lobby.host"), s === mySeat && (en ? "Me" : "나")].filter(Boolean);
+            li.append(dot, en ? c.en : c.ko);
+            if (tags.length) {
+              const tag = document.createElement("span");
+              tag.className = "tag";
+              tag.textContent = "(" + tags.join(", ") + ")";
+              li.append(tag);
+            }
+            return li;
+          }));
+          const amHost = host === mySeat;
+          startBtn.classList.toggle("hidden", !amHost);
+          startBtn.disabled = seats.length < 2;
+          waitHostEl.classList.toggle("hidden", amHost);
         },
       };
 
@@ -643,6 +728,7 @@
       };
 
       document.getElementById("online-create-btn").addEventListener("click", begin);
+      startBtn.addEventListener("click", () => mpSession && mpSession.send("start", {}));
 
       document.getElementById("join-code-confirm").addEventListener("click", () => {
         const code = document.getElementById("join-code-input").value.trim().toUpperCase();

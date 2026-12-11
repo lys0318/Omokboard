@@ -3,6 +3,18 @@
 const YUT_FINISH = 99, YUT_WAIT = -1;
 // 윷가락 4개가 각각 반반 → 빽도 1/16, 도 3/16, 개 6/16, 걸 4/16, 윷 1/16, 모 1/16 (rollYut과 같은 분포)
 const YUT_ODDS = [[-1, 1/16], [1, 3/16], [2, 6/16], [3, 4/16], [4, 1/16], [5, 1/16]];
+// 참가자 키(차례 순서 = 빨강·파랑·초록·노랑)와 온라인 방 좌석 이름
+const YUT_KEYS = ['p1', 'p2', 'p3', 'p4'];
+const YUT_SEAT = { p1: 'black', p2: 'white', p3: 'green', p4: 'yellow' };
+const YUT_KEY_OF = { black: 'p1', white: 'p2', green: 'p3', yellow: 'p4' };
+// 말 / 말 하이라이트 / 상태 글자색 / 이름
+const YUT_COLORS = {
+    p1: { fill: '#ef4444', light: '#ff9a9a', text: '#fca5a5', ko: '빨강', en: 'Red' },
+    p2: { fill: '#3b82f6', light: '#9ec2ff', text: '#93c5fd', ko: '파랑', en: 'Blue' },
+    p3: { fill: '#22c55e', light: '#86efac', text: '#86efac', ko: '초록', en: 'Green' },
+    p4: { fill: '#eab308', light: '#fde047', text: '#fde047', ko: '노랑', en: 'Yellow' },
+};
+const yutFreshPlayer = () => ({ tokens: [YUT_WAIT, YUT_WAIT, YUT_WAIT, YUT_WAIT], done: 0 });
 
 class YutGame {
     constructor() {
@@ -15,10 +27,10 @@ class YutGame {
         };
         this.bigNodes = [0,5,10,15,22];
 
-        this.players = {
-            p1: { color:'red',  tokens:[YUT_WAIT,YUT_WAIT,YUT_WAIT,YUT_WAIT], done:0 },
-            p2: { color:'blue', tokens:[YUT_WAIT,YUT_WAIT,YUT_WAIT,YUT_WAIT], done:0 }
-        };
+        this.players = {};
+        for (const k of YUT_KEYS) this.players[k] = yutFreshPlayer();
+        this.order = ['p1', 'p2'];  // 이번 판 참가자(차례 순서). 같은 기기·온라인은 2~4명
+        this.playerCount = 2;
         this.current = 'p1';
         this.gameMode = 'pvp';
         this.vsAI = false;
@@ -46,10 +58,11 @@ class YutGame {
         this.winOverlay = document.getElementById('yut-win-overlay');
         this.winTitle = document.getElementById('yut-win-title');
         this.winDesc = document.getElementById('yut-win-desc');
-        this.p1infoEl = document.getElementById('yut-p1-info');
-        this.p2infoEl = document.getElementById('yut-p2-info');
-        this.p1playerEl = document.getElementById('yut-player-p1');
-        this.p2playerEl = document.getElementById('yut-player-p2');
+        this.infoEls = {}; this.playerEls = {};
+        for (const k of YUT_KEYS) {
+            this.infoEls[k] = document.getElementById(`yut-${k}-info`);
+            this.playerEls[k] = document.getElementById(`yut-player-${k}`);
+        }
 
         this.resize();
         window.addEventListener('resize', () => this.resize());
@@ -76,7 +89,16 @@ class YutGame {
     bindEvents() {
         this.throwBtn.addEventListener('click', () => this.onThrow());
         this.canvas.addEventListener('click', (e) => this.onCanvasClick(e));
-        document.getElementById('yut-pvp-btn').addEventListener('click', () => this.startGame('pvp', false));
+        // 같은 기기: 인원(2~4)을 고른 뒤 시작
+        document.getElementById('yut-pvp-btn').addEventListener('click', () => {
+            document.getElementById('yut-step-mode').classList.add('hidden');
+            document.getElementById('yut-step-count').classList.remove('hidden');
+        });
+        for (const n of [2, 3, 4]) document.getElementById(`yut-count-${n}`).addEventListener('click', () => this.startGame('pvp', null, n));
+        document.getElementById('yut-count-back').addEventListener('click', () => {
+            document.getElementById('yut-step-count').classList.add('hidden');
+            document.getElementById('yut-step-mode').classList.remove('hidden');
+        });
         document.getElementById('yut-ai-select-btn').addEventListener('click', () => {
             document.getElementById('yut-step-mode').classList.add('hidden');
             document.getElementById('yut-step-diff').classList.remove('hidden');
@@ -100,21 +122,24 @@ class YutGame {
         this.modeOverlay.classList.remove('hidden');
         document.getElementById('yut-step-mode').classList.remove('hidden');
         document.getElementById('yut-step-diff').classList.add('hidden');
+        document.getElementById('yut-step-count').classList.add('hidden');
     }
 
-    startGame(mode, diff) {
+    // count: 같은 기기 인원(2~4). AI 대전은 늘 1대1, 온라인은 방의 자리 목록(setupOnline)을 따른다.
+    startGame(mode, diff, count = 2) {
         // 'online'도 그대로 보존해야 온라인 전용 분기(입력 잠금·훅)가 걸린다.
         this.gameMode = mode === 'ai' ? 'ai' : mode === 'online' ? 'online' : 'pvp';
         this.vsAI = mode === 'ai';
         this.difficulty = diff || 'normal';
+        this.playerCount = mode === 'pvp' ? Math.min(4, Math.max(2, count || 2)) : 2;
         this.modeOverlay.classList.add('hidden');
         this.reset();
     }
 
     reset() {
-        this.players.p1 = { color:'red',  tokens:[YUT_WAIT,YUT_WAIT,YUT_WAIT,YUT_WAIT], done:0 };
-        this.players.p2 = { color:'blue', tokens:[YUT_WAIT,YUT_WAIT,YUT_WAIT,YUT_WAIT], done:0 };
-        this.current = 'p1';
+        for (const k of YUT_KEYS) this.players[k] = yutFreshPlayer();
+        this.order = YUT_KEYS.slice(0, this.playerCount || 2);
+        this.current = this.order[0];
         this.results = [];
         this.canThrow = true;
         this.phase = 'throw';
@@ -172,7 +197,7 @@ class YutGame {
     // 상태를 통째로 보내고 받는 쪽은 그대로 반영한다(규칙 재계산 없이).
     emitOnlineState() {
         if (this.gameMode !== 'online') return;
-        this.hooks.afterMove?.({ nextTurn: this.current === 'p1' ? 'black' : 'white' });
+        this.hooks.afterMove?.({ nextTurn: YUT_SEAT[this.current] });
     }
 
     doThrow(sticks, opts) {
@@ -399,15 +424,18 @@ class YutGame {
         let captured = false, finished = false;
         if (dest === YUT_FINISH) { group.forEach(() => p.done++); finished = true; }
         else {
-            const opp = player === 'p1' ? 'p2' : 'p1';
-            const hit = this.tokensAt(opp, dest);
-            if (hit.length) { hit.forEach(i => this.players[opp].tokens[i] = YUT_WAIT); captured = true; }
+            // 도착 칸에 있는 다른 모든 사람의 말을 잡는다(판에 없는 사람은 제외)
+            for (const opp of this.order) {
+                if (opp === player) continue;
+                const hit = this.tokensAt(opp, dest);
+                if (hit.length) { hit.forEach(i => this.players[opp].tokens[i] = YUT_WAIT); captured = true; }
+            }
         }
         return { dest, captured, finished };
     }
 
     checkWin() {
-        for (const pk of ['p1','p2']) {
+        for (const pk of this.order) {
             if (this.players[pk].done >= 4) {
                 this.isGameOver = true;
                 setTimeout(() => {
@@ -417,7 +445,7 @@ class YutGame {
                         title = win ? (this.en ? 'You Win!' : '승리!') : (this.en ? 'You Lose' : '패배');
                         desc = win ? (this.en ? 'All 4 mal finished!' : '말 4개 완주!') : (this.en ? 'The AI finished first.' : 'AI가 먼저 완주했습니다.');
                     } else {
-                        title = (this.en ? (pk==='p1'?'Red':'Blue') : (pk==='p1'?'빨강':'파랑')) + (this.en ? ' Wins!' : ' 승리!');
+                        title = this.playerName(pk) + (this.en ? ' Wins!' : ' 승리!');
                         desc = this.en ? 'All 4 mal finished!' : '말 4개를 모두 완주했습니다!';
                     }
                     this.winTitle.textContent = title;
@@ -438,7 +466,7 @@ class YutGame {
         this.canThrow = true;
         this.phase = 'throw';
         this.throwResultEl.textContent = '';
-        this.current = this.current === 'p1' ? 'p2' : 'p1';
+        this.current = this.nextPlayer(this.current);
         this.renderResults();
         this.updateGlow();
         this.draw();
@@ -561,9 +589,53 @@ class YutGame {
         return pos;
     }
 
+    // 대기 말: 빨강 오른쪽 위, 파랑 왼쪽 위, 초록 왼쪽 아래, 노랑 오른쪽 아래(칸·완주 표시와 안 겹치게)
     waitPos(player, k) {
-        const y = this.margin + k * (this.W * 0.11) + this.W * 0.05;
-        return player === 'p1' ? { x: this.W - this.W*0.04, y } : { x: this.W*0.04, y };
+        const top = this.W * 0.05 + k * this.W * 0.11, bottom = this.W * 0.95 - k * this.W * 0.11;
+        const right = this.W - this.W * 0.04, left = this.W * 0.04;
+        return { p1: { x: right, y: top }, p2: { x: left, y: top }, p3: { x: left, y: bottom }, p4: { x: right, y: bottom } }[player];
+    }
+
+    // key 다음 차례(빠진 사람은 건너뛴다. key가 이미 빠졌어도 된다)
+    nextPlayer(key) {
+        const i = YUT_KEYS.indexOf(key);
+        for (let k = 1; k <= YUT_KEYS.length; k++) {
+            const c = YUT_KEYS[(i + k) % YUT_KEYS.length];
+            if (this.order.includes(c)) return c;
+        }
+        return key;
+    }
+
+    playerName(key) {
+        if (this.gameMode === 'ai') return key === 'p1' ? (this.en ? 'You' : '나') : 'AI';
+        return YUT_COLORS[key][this.en ? 'en' : 'ko'];
+    }
+
+    // 온라인: 판에서 빠진 사람(나가기·유예 만료). 차례가 그 사람에게서 넘어가면 던져 둔 결과는 버린다.
+    removePlayer(key, newCurrentKey) {
+        if (!this.order.includes(key)) return;
+        this.order = this.order.filter(k => k !== key);
+        const next = this.order.includes(newCurrentKey) ? newCurrentKey
+            : this.current === key ? this.nextPlayer(key) : this.current;
+        if (next !== this.current) {
+            this.current = next;
+            this.results = []; this.canThrow = true; this.phase = 'throw';
+            this.selectedToken = null; this.destOptions = []; this.busy = false;
+        }
+        const c = YUT_COLORS[key];
+        this.throwResultEl.textContent = this.en ? `${c.en} left — their mal are removed` : `${c.ko}이 나가서 말을 뺐습니다`;
+        this.updateGlow(); this.draw(); this.updateStatus(); this.updateThrowBtn();
+    }
+
+    // 온라인: 방이 정한 참가자·첫 차례로 새 판을 차린다. 로비 상태처럼 자리 목록이 없으면 2명.
+    setupOnline({ seats, turn } = {}) {
+        for (const k of YUT_KEYS) this.players[k] = yutFreshPlayer();
+        this.order = seats && seats.length ? seats.map(s => YUT_KEY_OF[s]) : ['p1', 'p2'];
+        this.current = YUT_KEY_OF[turn] && this.order.includes(YUT_KEY_OF[turn]) ? YUT_KEY_OF[turn] : this.order[0];
+        this.results = []; this.canThrow = true; this.phase = 'throw';
+        this.selectedToken = null; this.destOptions = []; this.isGameOver = false; this.busy = false;
+        this.throwResultEl.textContent = '';
+        this.updateGlow(); this.draw(); this.updateStatus(); this.updateThrowBtn();
     }
 
     // ─── 결과 칩 (표시 전용) ──────────────────────────────────
@@ -580,18 +652,17 @@ class YutGame {
     }
 
     updateStatus() {
-        const p1n = this.gameMode === 'ai' ? (this.en?'You':'나') : (this.en?'Red':'빨강');
-        const p2n = this.gameMode === 'ai' ? 'AI' : (this.en?'Blue':'파랑');
-        if (this.p1infoEl) this.p1infoEl.textContent = p1n + ' ' + this.players.p1.done + '/4';
-        if (this.p2infoEl) this.p2infoEl.textContent = p2n + ' ' + this.players.p2.done + '/4';
-        // 현재 차례 플레이어 강조 (다른 게임과 동일)
-        if (this.p1playerEl) this.p1playerEl.classList.toggle('active', this.current === 'p1' && !this.isGameOver);
-        if (this.p2playerEl) this.p2playerEl.classList.toggle('active', this.current === 'p2' && !this.isGameOver);
-        const turnColor = this.current === 'p1' ? '#fca5a5' : '#93c5fd';
-        this.statusEl.style.color = this.isGameOver ? '' : turnColor;
+        // 참가자 칸: 판에 없는 사람은 숨기고, 현재 차례를 강조한다(다른 게임과 동일). 3~4명이면 줄 바꿈 배치
+        this.playerEls?.p1?.parentElement?.classList.toggle('yut-many', this.order.length > 2);
+        for (const k of YUT_KEYS) {
+            const on = this.order.includes(k), el = this.playerEls?.[k], info = this.infoEls?.[k];
+            if (el) { el.classList.toggle('hidden', !on); el.classList.toggle('active', on && this.current === k && !this.isGameOver); }
+            if (info && on) info.textContent = this.playerName(k) + ' ' + this.players[k].done + '/4';
+        }
+        this.statusEl.style.color = this.isGameOver ? '' : YUT_COLORS[this.current].text;
         if (this.isGameOver) return;
         if (this.busy) { this.statusEl.textContent = (this.en?'AI is playing…':'AI 진행 중…'); return; }
-        const who = this.current === 'p1' ? p1n : p2n;
+        const who = this.playerName(this.current);
         if (this.phase === 'selectDest') this.statusEl.textContent = (this.en ? 'Pick a highlighted cell' : '이동할 칸(표시)을 누르세요');
         else if (this.phase === 'selectToken') this.statusEl.textContent = who + (this.en ? ': pick a glowing mal' : ' 차례 — 움직일 말 선택');
         else if (this.canThrow) this.statusEl.textContent = who + (this.en?': throw the yut' : ' 차례 — 윷을 던지세요');
@@ -642,18 +713,18 @@ class YutGame {
 
         // 말
         const byNode = {};
-        for (const pk of ['p1','p2']) this.players[pk].tokens.forEach((pos) => {
+        for (const pk of this.order) this.players[pk].tokens.forEach((pos) => {
             if (pos === YUT_WAIT || pos === YUT_FINISH) return;
             (byNode[pos] = byNode[pos] || []).push(pk);
         });
         Object.keys(byNode).forEach(node => {
             const pk = byNode[node][0];
             const {x,y} = this.nodePos(+node);
-            const col = pk === 'p1' ? '#ef4444' : '#3b82f6';
+            const col = YUT_COLORS[pk].fill;
             const r = this.W*0.032;
             ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2);
             const g = ctx.createRadialGradient(x-r*0.3,y-r*0.3,r*0.1,x,y,r);
-            g.addColorStop(0, pk==='p1'?'#ff9a9a':'#9ec2ff'); g.addColorStop(1, col);
+            g.addColorStop(0, YUT_COLORS[pk].light); g.addColorStop(1, col);
             ctx.fillStyle = g; ctx.fill();
             ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
             const cnt = this.tokensAt(pk, +node).length;
@@ -664,12 +735,12 @@ class YutGame {
         });
 
         // 대기 말
-        for (const pk of ['p1','p2']) {
+        for (const pk of this.order) {
             let k = 0;
             this.players[pk].tokens.forEach(t => {
                 if (t !== YUT_WAIT) return;
                 const xy = this.waitPos(pk, k); k++;
-                const col = pk === 'p1' ? '#ef4444' : '#3b82f6';
+                const col = YUT_COLORS[pk].fill;
                 ctx.beginPath(); ctx.arc(xy.x, xy.y, this.W*0.022, 0, Math.PI*2);
                 ctx.fillStyle = col; ctx.globalAlpha = 0.6; ctx.fill(); ctx.globalAlpha = 1;
             });
@@ -711,10 +782,10 @@ class YutGame {
         this.reset();
     }
 
-    // multiplayer.js가 세션 색('black'/'white', 오목 기준 좌석 라벨)과 비교하는 데 쓴다.
-    // 윷놀이는 p1(빨강)이 선공이라 DO 좌석 'black'(선공)을 p1에 대응시킨다.
+    // multiplayer.js가 세션 좌석('black'/'white'/'green'/'yellow')과 비교하는 데 쓴다.
+    // 좌석 순서 = 빨강·파랑·초록·노랑 = p1~p4.
     get currentTurn() {
-        return this.current === 'p1' ? 'black' : 'white';
+        return YUT_SEAT[this.current];
     }
 
     refreshLang() {

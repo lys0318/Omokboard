@@ -126,6 +126,8 @@
         bindLocalMoves(session);
         ui.onCode(session.code, shareUrl(session.code));
         ui.onColor(msg.color);
+        // 2~4명 방(윷놀이): 참가자 목록과 방장. 판 상태에는 서버가 seats를 따로 넣어 둔다.
+        if (msg.seats) ui.onLobby?.(msg.seats, msg.host);
         ui.onStatus(msg.status, { color: msg.color });
         // startTimer는 턴제 카운트다운이 있는 게임(오목 등)만 구현한다 — 없는 게임은 조용히 스킵.
         if (msg.status === 'playing') game.startTimer?.();
@@ -194,6 +196,27 @@
         updateInput(session);
         break;
 
+      // ─── 2~4명 방(윷놀이) 전용 ───
+      case 'lobby':
+        ui.onLobby?.(msg.seats, msg.host);
+        break;
+
+      case 'start':
+        // 방장이 시작을 눌렀다. 서버가 정한 참가자·첫 차례로 새 판을 차린다.
+        session.seq = 0;
+        game.resetGame();
+        adapter.restore(game, { ...msg.state, turn: msg.turn });
+        ui.onStatus('playing');
+        updateInput(session);
+        break;
+
+      case 'removed':
+        // 판 중에 한 사람이 빠졌다(나가기·유예 만료). 남은 사람끼리 계속한다.
+        if (msg.seq != null) session.seq = msg.seq;
+        adapter.onRemoved?.(game, msg.seat, msg.turn);
+        updateInput(session);
+        break;
+
       case 'rematch_wait':
         // 이 메시지는 항상 "상대방"이 요청했다는 뜻이다(내 요청은 나에게 되돌아오지 않는다).
         ui.onRematchWait();
@@ -217,7 +240,7 @@
         // 서버가 판정하는 게임 전용 메시지(숫자야구 bb_ready/bb_guess)는 어댑터가 처리한다.
         if (!adapter.onMessage) break;
         if (msg.seq != null) session.seq = msg.seq;
-        adapter.onMessage(game, msg);
+        adapter.onMessage(game, msg, session.color);
         updateInput(session);
     }
   }

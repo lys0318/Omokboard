@@ -14,6 +14,7 @@ function play(diffP1, diffP2) {
   const g = Object.create(YutGame.prototype);
   const W = -1;
   g.players = { p1: { tokens: [W, W, W, W], done: 0 }, p2: { tokens: [W, W, W, W], done: 0 } };
+  g.order = ["p1", "p2"]; // AI 대전은 늘 1대1
   const diff = { p1: diffP1, p2: diffP2 };
   for (let turn = 0, me = 'p1'; turn < 2000; turn++, me = me === 'p1' ? 'p2' : 'p1') {
     g.difficulty = diff[me];

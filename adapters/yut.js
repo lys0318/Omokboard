@@ -9,33 +9,38 @@
 //    시점의 판 상태를 통째로 보내고 받는 쪽은 그대로 반영한다(규칙 재계산 없이) —
 //    턴이 넘어가는지는 move.nextTurn으로 명시한다(리버시·점잇기와 같은 방식).
 //
-// 방(DO) 좌석 라벨 'black'/'white'는 오목 기준이라 선공이 'black'이다.
-// 윷놀이는 p1(빨강)이 선공이므로 'black' 좌석 == p1, 'white' 좌석 == p2로 매핑한다.
+// 방(DO) 좌석은 2~4개다: 'black'·'white'·'green'·'yellow' == p1(빨강)·p2(파랑)·p3(초록)·p4(노랑).
+// 대응표 YUT_SEAT·YUT_KEY_OF는 yut.js에 있다. 판 상태의 seats(참가자 목록)는 서버가 정한다.
 (function () {
   window.OmokboardAdapters = window.OmokboardAdapters || {};
 
   function serializeState(game) {
+    const players = {};
+    for (const k of YUT_KEYS) players[k] = { tokens: game.players[k].tokens.slice(), done: game.players[k].done };
     return {
-      players: {
-        p1: { color: game.players.p1.color, tokens: game.players.p1.tokens.slice(), done: game.players.p1.done },
-        p2: { color: game.players.p2.color, tokens: game.players.p2.tokens.slice(), done: game.players.p2.done },
-      },
+      players,
       results: game.results.map((r) => ({ ...r })),
       canThrow: game.canThrow,
       phase: game.phase,
-      turn: game.current === 'p1' ? 'black' : 'white',
+      turn: YUT_SEAT[game.current],
+      seats: game.order.map((k) => YUT_SEAT[k]),
     };
   }
 
   function applyState(game, state) {
     if (!state) return;
-    game.players.p1 = { color: 'red', tokens: state.players.p1.tokens.slice(), done: state.players.p1.done };
-    game.players.p2 = { color: 'blue', tokens: state.players.p2.tokens.slice(), done: state.players.p2.done };
+    // 로비·시작 상태(말 위치가 아직 없음): 방이 정한 참가자·첫 차례로 새 판을 차린다.
+    if (!state.players) { game.setupOnline(state); return; }
+    for (const k of YUT_KEYS) {
+      const p = state.players[k];
+      game.players[k] = { tokens: p ? p.tokens.slice() : [YUT_WAIT, YUT_WAIT, YUT_WAIT, YUT_WAIT], done: p ? p.done : 0 };
+    }
+    game.order = state.seats && state.seats.length ? state.seats.map((s) => YUT_KEY_OF[s]) : ['p1', 'p2'];
     game.results = (state.results || []).map((r) => ({ ...r }));
     game.canThrow = state.canThrow;
     game.phase = state.phase;
-    // state.turn은 multiplayer.js가 서버 turn('black'/'white')으로 덮어써서 넘긴다.
-    game.current = state.turn === 'black' ? 'p1' : 'p2';
+    // state.turn은 multiplayer.js가 서버 turn(좌석 이름)으로 덮어써서 넘긴다.
+    game.current = YUT_KEY_OF[state.turn] || game.order[0];
     // 상대가 고르던 중간 선택은 내 화면에 남기지 않는다.
     game.selectedToken = null;
     game.destOptions = [];
@@ -56,6 +61,11 @@
 
     applyMove(game, move) {
       applyState(game, move.state);
+    },
+
+    // 판 중에 한 사람이 빠졌다. 차례가 넘어갔으면 서버가 정한 다음 사람으로.
+    onRemoved(game, seat, turn) {
+      game.removePlayer(YUT_KEY_OF[seat], YUT_KEY_OF[turn]);
     },
 
     // 서버가 뽑아준 윷가락. 양쪽 다 반영해서 던진 결과를 같이 본다.

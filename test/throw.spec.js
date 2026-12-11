@@ -30,7 +30,11 @@ async function setup() {
   const { code, token } = await res.json();
   const a = await connect(code, token);
   const b = await connect(code);
-  await a.next(); // status:playing 소비
+  // 윷놀이 방은 2~4명이라 자동으로 시작하지 않는다. 방장이 시작을 누른다.
+  await a.next(); // lobby 소비
+  a.ws.send(JSON.stringify({ type: "start" }));
+  await a.next(); // start 소비
+  await b.next();
   return { code, a, b };
 }
 
