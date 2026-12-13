@@ -599,6 +599,20 @@ body[data-cat="solo"] .mode-btn:hover .mode-icon { color: #b8860b; } /* 노랑�
 }
 .lang-toggle-btn:active, .hub-lang-btn:active { transform: translate(2px, 2px); box-shadow: 0 0 0 var(--ink); }
 
+/* 상단 메뉴 첫 줄: 사이트 이름(누르면 홈)과 언어 버튼. 게임 목록은 다음 줄부터 */
+.game-nav-brand, .lang-toggle-btn { order: -2; }
+.game-nav::before { content: ''; flex-basis: 100%; order: -1; }
+.game-nav-brand {
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    line-height: 1;
+    white-space: nowrap;
+    color: var(--text-main);
+    text-decoration: none;
+    padding: 0.45rem 0.7rem;
+}
+.game-nav-brand .hl { color: var(--pop-yellow); }
+
 .game-nav-item {
     color: var(--text-main);
     text-decoration: none;
@@ -891,12 +905,25 @@ footer {
                          커지는 걸 막아야 overflow-x:auto가 실제로 잘라내고 스크롤된다 */
         flex-wrap: nowrap;
         justify-content: flex-start;
+        padding-left: 0; /* 고정된 홈 링크 왼쪽 틈으로 밀린 글자가 비치지 않게 */
         overflow-x: auto;
         scrollbar-width: none;
         -webkit-overflow-scrolling: touch;
     }
     .game-nav::-webkit-scrollbar { display: none; }
     .game-nav-item { flex: 0 0 auto; }
+    /* 메뉴를 옆으로 밀어도 홈 링크는 왼쪽에 남는다 */
+    .game-nav::before { display: none; }
+    .lang-toggle-btn { order: 0; }
+    .game-nav-brand {
+        flex: 0 0 auto;
+        font-size: 1.2rem;
+        padding-left: 1rem;
+        position: sticky;
+        left: 0;
+        z-index: 1;
+        background: var(--surface);
+    }
 
     /* 온라인 대전 종료 모달의 나가기/다시하기 버튼도 같은 이유로 세로 1열로 */
     .online-endgame-actions { flex-direction: column; }
