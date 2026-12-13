@@ -22,9 +22,15 @@ async function connect(code, token) {
   return { ws, first };
 }
 
-function nextMessage(ws) {
+// type을 주면 그 종류가 올 때까지 앞의 다른 메시지는 건너뛴다.
+function nextMessage(ws, type) {
   return new Promise((resolve) => {
-    ws.addEventListener('message', (e) => resolve(JSON.parse(e.data)), { once: true });
+    ws.addEventListener('message', function onMessage(e) {
+      const msg = JSON.parse(e.data);
+      if (type && msg.type !== type) return;
+      ws.removeEventListener('message', onMessage);
+      resolve(msg);
+    });
   });
 }
 
@@ -46,10 +52,11 @@ describe('나가기', () => {
   it('나간 자리에 새 플레이어가 같은 코드로 들어올 수 있다', async () => {
     const { code, token } = await createRoom();
     const a = await connect(code, token);
-    await connect(code);
+    const b = await connect(code);
 
+    const left = nextMessage(b.ws, 'status');
     a.ws.send(JSON.stringify({ type: 'leave' }));
-    await new Promise((r) => setTimeout(r, 20));
+    await left;
 
     // 새 플레이어가 비어있는 black 자리로 들어온다
     const c = await connect(code);
@@ -60,10 +67,11 @@ describe('나가기', () => {
   it('나가기 후 재접속을 시도하지 않는다(그레이스 상태로 안 빠짐)', async () => {
     const { code, token } = await createRoom();
     const a = await connect(code, token);
-    await connect(code);
+    const b = await connect(code);
 
+    const left = nextMessage(b.ws, 'status');
     a.ws.send(JSON.stringify({ type: 'leave' }));
-    await new Promise((r) => setTimeout(r, 20));
+    await left;
 
     // 나간 색으로는 토큰이 더 이상 유효하지 않다 (자리 자체가 비었으므로 새 seat 배정)
     const rejoin = await connect(code, token);
@@ -90,9 +98,11 @@ describe('재대결', () => {
     const a = await connect(code, token);
     const b = await connect(code);
 
-    // 판을 한 수 진행해 seq/occupied가 0이 아니게 만든다
+    // 판을 한 수 진행해 seq/occupied가 0이 아니게 만든다.
+    // 양쪽 다 move를 받은 뒤에 넘어가야 아래의 "다음 메시지"에 move가 섞이지 않는다.
+    const moved = Promise.all([nextMessage(a.ws, 'move'), nextMessage(b.ws, 'move')]);
     a.ws.send(JSON.stringify({ type: 'move', move: { cell: '7,7', by: 'black', state: { board: [], turn: 'black' } }, seq: 1 }));
-    await new Promise((r) => setTimeout(r, 20));
+    await moved;
 
     // A가 먼저 요청 → B는 "상대가 원한다"는 rematch_wait을 정당하게 먼저 받는다
     const waitForB1 = nextMessage(b.ws);

@@ -142,9 +142,10 @@ describe('턴 권위', () => {
     expect(a.first.turn).toBe('black');
 
     const b = await connect(code);
-    // 흑이 한 수 둔다
+    // 흑이 한 수 둔다. 서버는 차례를 저장한 뒤 move를 보내므로, 백이 받으면 저장도 끝난 것이다.
+    const moved = new Promise((r) => b.ws.addEventListener('message', r, { once: true }));
     a.ws.send(JSON.stringify({ type: 'move', move: { cell: '7,7', by: 'black', state: { board: [], turn: 'black' } }, seq: 1 }));
-    await new Promise((r) => setTimeout(r, 50));
+    await moved;
 
     // 백이 재접속하면 서버는 다음 차례(white)를 알려줘야 한다
     const bAgain = await connect(code, b.first.token);
