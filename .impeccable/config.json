@@ -17,6 +17,15 @@
         ],
         "createdAt": "2026-11-01T16:04:24.984Z",
         "reason": "Home card .game-card-visual frames hold full-bleed mini board pictures (no text); inset would shrink the artwork"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "yut.html"
+        ],
+        "createdAt": "2026-12-13T10:58:55.546Z",
+        "reason": "Agent: .player-name border-bottom is the turn underline, not a container edge; text sitting close to it is intended (only hit in this file, 2026-12-13)"
       }
     ]
   }
