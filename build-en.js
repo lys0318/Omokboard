@@ -124,8 +124,22 @@ function articleLd(slug, d, lang, headline, description, image) {
 }
 const injectArticle = (html, ld) => stripLd(html, 'Article').replace('</head>', ld + '</head>');
 
+// 상단 게임 메뉴와 바닥글은 partials/ 한 곳에서 고친다. 여기서 모든 페이지의 해당 자리를 덮어쓴다.
+const partial = f => fs.readFileSync(path.join(DIR, 'partials', f), 'utf8').replace(/\r/g, '').trimEnd();
+const GAME_NAV = partial('game-nav.html'), FOOTER = partial('footer.html');
+function putShared(html, slug) {
+  const eol = html.includes('\r\n') ? '\r\n' : '\n';
+  const nav = GAME_NAV.replace(`href="${slug}" class="game-nav-item"`, `href="${slug}" class="game-nav-item active"`);
+  // 바닥글에서 지금 페이지로 가는 링크는 뺀다(옆의 점도 함께)
+  const self = `<a href="${slug === 'index' ? '/' : slug}" data-i18n[^\\n]*</a>`, sep = '<span class="footer-sep">·</span>';
+  const footer = FOOTER.replace(new RegExp(`${self}\\s*${sep}\\s*|\\s*${sep}\\s*${self}`), '');
+  return html
+    .replace(/[ \t]*<nav class="game-nav">[\s\S]*?<\/nav>/, () => nav.replace(/\n/g, eol))
+    .replace(/([ \t]*)(<footer[^>]*>)[\s\S]*?<\/footer>/, (m, pad, open) => [pad + open, footer, pad + '</footer>'].join('\n').replace(/\n/g, eol));
+}
+
 for (const slug of slugs) {
-  let ko = fs.readFileSync(path.join(DIR, slug + '.html'), 'utf8');
+  let ko = putShared(fs.readFileSync(path.join(DIR, slug + '.html'), 'utf8'), slug);
 
   const hash = crypto.createHash('sha1').update(bodyText(ko)).digest('hex');
   const d = DATES[slug] || (DATES[slug] = { published: TODAY, modified: TODAY });

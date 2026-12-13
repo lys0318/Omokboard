@@ -85,6 +85,14 @@ for (const [cat, games] of Object.entries(GAMES)) {
   }
 }
 
+// 5) 바닥글: 어느 페이지에서나 나머지 안내 페이지로 갈 수 있고, 자기 자신 링크는 없다 (partials/footer.html)
+for (const f of pages.filter((f) => f !== '404.html')) {
+  const footer = (read(f).match(/<footer[\s\S]*?<\/footer>/) || [''])[0];
+  const self = f === 'index.html' ? '/' : f.replace('.html', '');
+  for (const link of ['/', 'about', 'guides', 'contact', 'privacy'])
+    check(`${f}: 바닥글 ${link}`, footer.includes(`href="${link}" data-i18n`) === (link !== self));
+}
+
 // 5) 노랑(--accent-blue) 배경 위 밝은 글자 금지 — 규칙·인라인 style 하나하나 검사
 const LIGHT = /^(#fff|#ffffff|white|var\(--text-main\))$/i;
 const BG_YELLOW = /background(?:-color)?\s*:[^;]*var\(--accent-blue(?:-hover)?\)/;

@@ -71,6 +71,7 @@ omokboard/
 ├── about / contact / privacy.html
 ├── lang.js                 # 다국어(i18n) 엔진
 ├── build-en.js             # 영어판 + sitemap 정적 생성기 (Node)
+├── partials/               # 상단 게임 메뉴·바닥글 원본. 고친 뒤 node build-en.js 로 모든 페이지에 반영
 ├── style.css / subpage.css # 공통 스타일
 ├── en/                     # 생성된 영어 페이지 (build-en.js 산출물)
 ├── sitemap.xml / robots.txt / ads.txt / 404.html / _headers
