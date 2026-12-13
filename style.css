@@ -141,13 +141,20 @@ h1 {
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    opacity: 0.5;
     transition: all 0.3s ease;
 }
 
 .player.active {
-    opacity: 1;
     transform: scale(1.05);
+}
+
+/* 차례가 아니면 돌만 흐리게 한다. 이름까지 흐리면 대비가 2.5:1로 떨어진다 */
+.player:not(.active) .stone-preview {
+    opacity: 0.5;
+}
+
+.player.active .player-name {
+    border-bottom-color: currentColor;
 }
 
 .stone-preview {
@@ -168,6 +175,7 @@ h1 {
 .player-name {
     font-weight: 600;
     font-size: 1rem;
+    border-bottom: 3px solid transparent; /* 차례인 사람만 밑줄 */
 }
 
 .status-center {

@@ -23,7 +23,7 @@ for (const f of pages) {
   check(`${f}: Black Han Sans 링크`, h.includes('fonts.googleapis.com/css2?family=Black+Han+Sans'));
   check(`${f}: Pretendard 링크`, h.includes('pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css'));
   check(`${f}: jsDelivr preconnect`, h.includes('rel="preconnect" href="https://cdn.jsdelivr.net"'));
-  check(`${f}: style.css?v=17`, h.includes('style.css?v=17'));
+  check(`${f}: style.css?v=18`, h.includes('style.css?v=18'));
 }
 for (const f of ['style.css', 'dots.js', 'yut.js']) check(`${f}: Outfit 없음`, !read(f).includes('Outfit'));
 
@@ -57,6 +57,17 @@ for (const [a, b] of PAIRS) {
   if (!ca || !cb) { check(`대비 ${a} / ${b}`, false, '토큰 없음'); continue; }
   const r = ratio(ca, cb);
   check(`대비 ${a} / ${b}`, r >= 4.5, `${r.toFixed(2)}:1 (${ca} / ${cb})`);
+}
+
+// 차례가 아닌 사람 이름도 읽혀야 한다: .player의 흐림을 섞은 뒤 가장 어두운 이름 색(윷놀이)의 대비
+const playerRule = (css.match(/\n\.player \{([\s\S]*?)}/) || [])[1] || '';
+const dim = +(playerRule.match(/opacity:\s*([\d.]+)/) || [0, 1])[1];
+const nameColors = [...read('yut.html').matchAll(/#yut-p\d-info { color: (#[0-9a-f]{6})/g)].map((m) => m[1]);
+check('윷놀이 이름 색 4개', nameColors.length === 4, nameColors.join());
+const mix = (a, b) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * dim + parseInt(b.slice(i, i + 2), 16) * (1 - dim)).toString(16).padStart(2, '0')).join('');
+for (const c of [color('var(--text-main)'), ...nameColors]) {
+  const r = ratio(mix(c, color('var(--surface)')), color('var(--surface)'));
+  check(`차례 아닌 이름 ${c}`, r >= 4.5, `${r.toFixed(2)}:1 (흐림 ${dim})`);
 }
 
 // 3) 대체 글꼴 (글꼴 서버가 막혀도 글자가 보이게)
