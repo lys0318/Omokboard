@@ -37,6 +37,12 @@ describe('윷놀이 좌석 계산', () => {
     expect(Y.dropSeat(null, 'white', true)).toBeNull();
   });
 
+  it('주머니를 연 사람이 나가면 주머니도 닫는다(다음 사람이 새로고침해도 남의 주머니가 열리지 않게)', () => {
+    const s = { seats: ['black', 'white', 'green'], pouch: 9, phase: 'pouch' };
+    expect(Y.dropSeat(s, 'white', true).pouch).toBeNull();
+    expect(Y.dropSeat(s, 'green', false).pouch).toBe(9);
+  });
+
   it('다음 차례 검사: 없는 자리는 오류, 빈자리는 다음 사람, seats는 서버가 덮어쓴다', () => {
     expect(Y.sanitizeMove(P, { nextTurn: 'purple' })).toEqual({ error: 'BAD_TURN' });
     const r = Y.sanitizeMove(P, { nextTurn: 'yellow', state: { seats: ['black', 'white', 'green'], t: 1 } });

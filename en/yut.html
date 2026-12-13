@@ -17,12 +17,12 @@
       gtag('config', 'G-CSJW29VD6X');
     </script>
     <title>Yut Nori - Free Online Korean Board Game | Omokboard</title>
-    <meta name="description" content="Play free online Yut Nori. Throw the yut sticks and race all four mal home first. Play vs AI, or up to 4 players online or on one device, no install.">
+    <meta name="description" content="Free online Yut Nori: classic rules or Dokkaebi Yut, where you flick the sticks onto a mat and open goblin pouches. Play vs AI or up to 4 players online.">
     <meta property="og:type" content="website">
     <meta property="og:locale" content="en_US">
     <meta property="og:site_name" content="오목보드">
     <meta property="og:title" content="Yut Nori - Free Online Korean Board Game | Omokboard">
-    <meta property="og:description" content="Play free online Yut Nori. Throw the yut sticks and race all four mal home first. Play vs AI, or up to 4 players online or on one device, no install.">
+    <meta property="og:description" content="Free online Yut Nori: classic rules or Dokkaebi Yut, where you flick the sticks onto a mat and open goblin pouches. Play vs AI or up to 4 players online.">
     <meta property="og:url" content="https://omokboard.com/en/yut">
     <meta property="og:image" content="https://omokboard.com/og/yut.png">
     <meta property="og:image:width" content="1200">
@@ -30,7 +30,7 @@
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:image" content="https://omokboard.com/og/yut.png">
     <meta name="twitter:title" content="Yut Nori - Free Online Korean Board Game | Omokboard">
-    <meta name="twitter:description" content="Play free online Yut Nori. Throw the yut sticks and race all four mal home first. Play vs AI, or up to 4 players online or on one device, no install.">
+    <meta name="twitter:description" content="Free online Yut Nori: classic rules or Dokkaebi Yut, where you flick the sticks onto a mat and open goblin pouches. Play vs AI or up to 4 players online.">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -60,8 +60,8 @@
         .yut-chip:hover { background: rgba(59,130,246,0.2); }
         .yut-chip.sel { background: var(--accent-blue); border-color: var(--accent-blue); color: var(--on-yellow); }
         .yut-scores { display: flex; gap: 1.2rem; font-weight: 700; font-size: 0.9rem; }
-        #yut-p1-info { color: #ef4444; }
-        #yut-p2-info { color: #3b82f6; }
+        #yut-p1-info { color: #f87171; }
+        #yut-p2-info { color: #60a5fa; }
         #yut-p3-info { color: #22c55e; }
         #yut-p4-info { color: #eab308; }
         .me-tag { margin-left:0.4rem;padding:0.1rem 0.5rem;border-radius:1rem;background:var(--accent-blue);color:var(--on-yellow);font-size:0.75rem;font-weight:700; }
@@ -72,6 +72,12 @@
         #room-players li { display: flex; align-items: center; gap: 0.5rem; font-weight: 700; }
         #room-players .dot { width: 14px; height: 14px; border-radius: 50%; }
         #room-players .tag { font-size: 0.75rem; font-weight: 600; color: var(--text-muted); }
+        /* 본문 표: 열이 많아도 첫 열·머리글이 글자마다 꺾이지 않게 */
+        .game-article .table-wrap th, .game-article .table-wrap td:first-child { white-space: nowrap; }
+        /* 도깨비 주머니 카드 배너 */
+        #yut-card { position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); z-index: 60; pointer-events: none;
+            background: #2e1065; color: #f5f3ff; border: 2px solid #c4b5fd; border-radius: 14px; padding: 0.9rem 1.3rem;
+            font-weight: 800; font-size: 1.1rem; text-align: center; max-width: 90vw; box-shadow: 0 12px 30px rgba(0,0,0,0.5); }
     </style>
     <script type="application/ld+json">
     {
@@ -152,6 +158,30 @@
         "@type": "Answer",
         "text": "Online and same-device games take 2 to 4 players. Online, the game starts when the host presses Start, and if someone leaves mid-game the rest keep playing. Games against the AI are one-on-one."
       }
+    },
+    {
+      "@type": "Question",
+      "name": "Does Mo still come up in Dokkaebi Yut?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "It depends on your aim. Careless flicks give Mo only 1.4% of the time, against 6.25% in Classic Yut. Aim squarely at the center of the Mo square and you get it 11.9% of the time, even with the hand shake. The catch is that 29.5% of those flicks go off the mat as an Out, and nearly all the rest are Do."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I be caught by my own trap?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. A trap catches any mal that stops on it, no matter who set it. A weak trap sends the mal back two spaces and a strong trap sends it back to waiting. Passing over is safe, and a trap disappears once it has caught someone."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Who decides the result of a flick online?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The server. Your screen only sends the direction and power you pulled. The server adds the hand shake, works out where the sticks stop, and sends the same numbers to everyone in the room, so the sticks fly the same way and stop in the same spot on every screen. The server also draws the goblin pouch cards, and reloading before you use a card brings back the same card."
+      }
     }
   ]
 }
@@ -186,7 +216,23 @@
     <div id="yut-mode-overlay" class="game-mode-overlay">
         <div class="game-mode-card">
             <h2 class="mode-title"><span class="ko-only">윷놀이</span><span class="en-only" style="display:none;">Yut Nori</span></h2>
-            <div id="yut-step-mode">
+            <div id="yut-step-rule">
+                <p class="mode-subtitle"><span class="ko-only">규칙을 고르세요</span><span class="en-only" style="display:none;">Choose the rules</span></p>
+                <div class="mode-buttons">
+                    <button class="mode-btn" id="yut-rule-basic">
+                        <span class="mode-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="3" height="18" rx="1.5"/><rect x="8.5" y="3" width="3" height="18" rx="1.5"/><rect x="14" y="3" width="3" height="18" rx="1.5"/><rect x="19.5" y="3" width="1.5" height="18" rx="0.75"/></svg></span>
+                        <span class="mode-label"><span class="ko-only">기본 윷</span><span class="en-only" style="display:none;">Classic Yut</span></span>
+                        <span class="mode-desc"><span class="ko-only">전통 규칙 그대로</span><span class="en-only" style="display:none;">Traditional rules</span></span>
+                    </button>
+                    <button class="mode-btn" id="yut-rule-dokkaebi">
+                        <span class="mode-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 10h.01"/><path d="M15 10h.01"/><path d="M12 2a8 8 0 0 0-8 8v12l3-3 2.5 2.5L12 19l2.5 2.5L17 19l3 3V10a8 8 0 0 0-8-8z"/></svg></span>
+                        <span class="mode-label"><span class="ko-only">도깨비 윷</span><span class="en-only" style="display:none;">Dokkaebi Yut</span></span>
+                        <span class="mode-desc"><span class="ko-only">멍석에 튕기고 도깨비 주머니를 열어요</span><span class="en-only" style="display:none;">Flick onto the mat, open goblin pouches</span></span>
+                    </button>
+                </div>
+                <a href="/en/" class="mode-back-btn" style="margin-top:2.75rem;"><span class="ko-only">← 홈으로</span><span class="en-only" style="display:none;">← Home</span></a>
+            </div>
+            <div id="yut-step-mode" class="hidden">
                 <p class="mode-subtitle" data-i18n="mode.select">Select Game Mode</p>
                 <div class="mode-buttons">
                     <button class="mode-btn" id="yut-pvp-btn">
@@ -205,7 +251,7 @@
                         <span class="mode-desc"><span class="ko-only">방 코드로 초대</span><span class="en-only" style="display:none;">Invite by room code</span></span>
                     </button>
                 </div>
-                <a href="/en/" class="mode-back-btn" style="margin-top:2.75rem;"><span class="ko-only">← 홈으로</span><span class="en-only" style="display:none;">← Home</span></a>
+                <button class="mode-back-btn" id="yut-mode-back" style="margin-top:2.75rem;"><span class="ko-only">← 뒤로</span><span class="en-only" style="display:none;">← Back</span></button>
             </div>
             <div id="yut-step-count" class="hidden">
                 <p class="mode-subtitle"><span class="ko-only">몇 명이 할까요?</span><span class="en-only" style="display:none;">How many players?</span></p>
@@ -311,8 +357,11 @@
             <canvas id="yut-canvas"></canvas>
 
             <div class="yut-throw-row">
-                <button id="yut-throw-btn" class="btn primary"><span class="ko-only">윷 던지기 🎲</span><span class="en-only" style="display:none;">Throw Yut 🎲</span></button>
+                <button id="yut-throw-btn" class="btn primary"><span class="yut-throw-basic"><span class="ko-only">윷 던지기 🎲</span><span class="en-only" style="display:none;">Throw Yut 🎲</span></span><span class="yut-throw-dk hidden"><span class="ko-only">멍석에 튕기기 🎯</span><span class="en-only" style="display:none;">Flick onto the mat 🎯</span></span></button>
+                <button id="yut-peek" class="btn secondary hidden"><span class="ko-only">← 말판 보기</span><span class="en-only" style="display:none;">← See the board</span></button>
+                <button id="yut-spot-skip" class="btn secondary hidden"><span class="ko-only">쓰지 않기</span><span class="en-only" style="display:none;">Don't use it</span></button>
                 <div id="yut-throw-result"></div>
+                <div id="yut-card" class="hidden" role="status" aria-live="polite"></div>
             </div>
 
             <div class="controls" style="margin-top:0.25rem;">
@@ -330,6 +379,7 @@
                 <li><strong data-i18n="howto.goal">Goal:</strong> <span class="ko-only">윷을 던져 나온 만큼 말을 옮겨, 내 말 4개를 먼저 한 바퀴 돌려 완주시키면 승리</span><span class="en-only" style="display:none;">Move mal by your throws and finish all four around the board first</span></li>
                 <li><strong class="ko-only">던지기:</strong><strong class="en-only" style="display:none;">Throw:</strong> <span class="ko-only">도(1)·개(2)·걸(3)·윷(4, 한번더)·모(5, 한번더)·빽도(뒤로 1)</span><span class="en-only" style="display:none;">Do(1)·Gae(2)·Geol(3)·Yut(4, again)·Mo(5, again)·Backdo(back 1)</span></li>
                 <li><strong data-i18n="howto.controls">Controls:</strong> <span class="ko-only">윷을 던지면 움직일 말이 반짝입니다. 말을 클릭하고, 표시된 칸을 눌러 이동하세요</span><span class="en-only" style="display:none;">After a throw, movable mal glow. Click a mal, then click a highlighted cell to move</span></li>
+                <li><strong class="ko-only">도깨비 윷:</strong><strong class="en-only" style="display:none;">Dokkaebi Yut:</strong> <span class="ko-only">멍석에서 윷가락을 당겼다 놓아 튕기고, 보라색 도깨비 칸에 멈추면 주머니에서 카드를 뽑습니다. 함정 칸에 멈추면 −2는 두 칸 뒤로, ✕는 처음부터입니다</span><span class="en-only" style="display:none;">Pull back and flick the sticks onto the mat; stop on a purple goblin space to draw a card from the pouch. Stopping on a trap costs you: −2 is two spaces back, ✕ is back to the start</span></li>
                 <li><strong class="ko-only">잡기·업기:</strong><strong class="en-only" style="display:none;">Capture/Stack:</strong> <span class="ko-only">상대 말을 잡으면 한 번 더, 모서리에 멈추면 지름길로 질러갑니다</span><span class="en-only" style="display:none;">Capture for an extra throw; land on a corner to take a shortcut</span></li>
             </ul>
         </section>
@@ -392,7 +442,7 @@
                     </ul>
                     <p>한 번 던질 때 평균 이동 거리는 약 2.2칸입니다. 윷이나 모가 나와 한 번 더 던질 확률은 합쳐서 12.5%, 여덟 번에 한 번꼴이라 생각보다 드뭅니다.</p>
                     <p>이 숫자에서 바로 쓸 수 있는 요령이 있습니다. 한 번 던지는 것만 놓고 보면, 내 말이 상대 말 <strong>두 칸 앞</strong>에 서 있을 때 잡힐 확률이 37.5%로 가장 높고, 세 칸 앞이 25%, 한 칸 앞이 18.75%입니다. 네 칸이나 다섯 칸 앞은 윷이나 모가 나와야 잡히니 훨씬 안전합니다. 말을 어디에 세울지 고를 수 있다면 상대 말 두세 칸 앞은 피하세요.</p>
-                    <p>온라인 대전에서는 양쪽 화면이 아니라 서버가 윷가락을 대신 던지고, 같은 결과를 두 사람에게 똑같이 보냅니다. 어느 쪽도 결과를 미리 알거나 바꿀 수 없습니다.</p>
+                    <p>온라인 대전에서는 각자의 화면이 아니라 서버가 윷가락을 대신 던지고, 같은 결과를 방에 있는 모두에게 똑같이 보냅니다. 누구도 결과를 미리 알거나 바꿀 수 없습니다.</p>
                 </section>
 
                 <section class="info-section">
@@ -415,6 +465,43 @@
                 </section>
 
                 <section class="info-section">
+                    <h2>도깨비 윷: 멍석에 튕기고 주머니를 여는 오목보드 윷놀이</h2>
+                    <p>도깨비 윷은 오목보드에서 만든 변형 규칙입니다. 말판과 말이 움직이는 규칙은 기본 윷과 똑같고, 두 가지만 다릅니다. 윷을 버튼으로 던지는 대신 멍석에 직접 튕기고, 판 위 보라색 도깨비 칸에 멈추면 도깨비 주머니에서 카드를 한 장 뽑습니다. 시작 화면에서 '도깨비 윷'을 고르면 같은 기기, AI 대전, 온라인 대전 모두 이 규칙으로 할 수 있고, 도깨비 칸 5~6곳은 판마다 새로 정해집니다.</p>
+                    <p><strong>튕기는 법.</strong> '멍석에 튕기기'를 누르면 말판 자리에 멍석이 펼쳐집니다. 윷가락을 누른 채 뒤로 당겼다 놓으면 당긴 반대쪽으로 날아가고, 많이 당길수록 세게 나갑니다. 살짝 톡 치기만 하면 아무 일도 일어나지 않습니다. 멍석에는 네모칸 다섯 개가 흩어져 있습니다. 개가 가장 크고 걸, 윷, 빽도, 모 순서로 작아집니다. 윷가락이 네모칸 안에 멈추면 그 결과가 나오고, 나머지 멍석은 모두 도입니다. 튕기기 전에 '말판 보기'를 누르면 말판으로 돌아가 말 위치를 확인하고 다시 들어올 수 있습니다.</p>
+                    <p>놓는 순간 손이 조금 떨립니다. 방향은 최대 약 14도, 세기는 32%까지 흔들려서 같은 곳을 노려도 매번 같은 자리에 멈추지는 않습니다. 멍석 밖으로 나가면 <strong>낙</strong>입니다. 그 결과는 없어지고, 윷이나 모로 얻은 한 번 더 던지기도 함께 날아갑니다. 앞서 던져 둔 결과가 있으면 그걸로 말을 옮기고, 없으면 차례가 넘어갑니다.</p>
+                    <p><strong>도깨비 주머니.</strong> 윷 결과로 옮긴 말이 도깨비 칸에 멈추면 카드를 뽑습니다. 카드로 움직여 도깨비 칸에 닿았을 때는 다시 뽑지 않습니다.</p>
+                    <div class="table-wrap"><table>
+                        <thead><tr><th>카드</th><th>효과</th><th>확률</th></tr></thead>
+                        <tbody>
+                            <tr><td>한 번 더!</td><td>윷을 한 번 더 튕깁니다</td><td>15.8%</td></tr>
+                            <tr><td>도깨비 발걸음</td><td>그 말이 두 칸 앞으로 갑니다. 닿은 칸에 상대 말이 있으면 잡고 한 번 더 던집니다</td><td>15.8%</td></tr>
+                            <tr><td>헛발질</td><td>그 말이 한 칸 뒤로 물러납니다. 물러난 칸에 상대 말이 있으면 잡습니다</td><td>10.5%</td></tr>
+                            <tr><td>자리 바꾸기</td><td>판 위 상대 말 하나와 자리를 바꿉니다. 바꾸지 않아도 됩니다</td><td>10.5%</td></tr>
+                            <tr><td>도깨비 감투</td><td>다음 내 차례가 올 때까지 그 말은 잡히지 않고, 자리 바꾸기·도깨비 장난의 대상도 되지 않습니다</td><td>10.5%</td></tr>
+                            <tr><td>도깨비 장난</td><td>완주에 가장 가까운 상대 말이 한 칸 뒤로 물러납니다</td><td>10.5%</td></tr>
+                            <tr><td>약한 함정</td><td>원하는 칸에 함정을 놓습니다. 걸린 말은 두 칸 뒤로 물러납니다</td><td>10.5%</td></tr>
+                            <tr><td>강한 함정</td><td>원하는 칸에 함정을 놓습니다. 걸린 말은 대기로 돌아가 처음부터 다시 갑니다</td><td>5.3%</td></tr>
+                            <tr><td>꽝</td><td>아무 일도 없습니다</td><td>10.5%</td></tr>
+                        </tbody>
+                    </table></div>
+                    <p><strong>함정.</strong> 함정은 출발점, 도깨비 칸, 말이나 다른 함정이 있는 칸을 빼고 어디든 놓을 수 있고, 모두에게 보입니다. 지나가는 말은 괜찮고 그 칸에 멈춘 말만 걸립니다. 누가 놓았는지는 따지지 않으니 내가 놓은 함정에 내가 걸릴 수도 있습니다. 업힌 말은 함께 걸리고 도깨비 감투로도 막지 못합니다. 한 번 걸린 함정은 사라집니다. 물러난 칸에 상대 말이 있으면 잡고, 또 다른 함정이 있으면 이어서 걸립니다.</p>
+                    <p><strong>튕기면 무엇이 나올까.</strong> 오목보드 멍석의 물리 계산으로 2만 번씩 튕겨 본 결과입니다(2026년 12월 13일 측정, 손떨림 포함). '무작위'는 위쪽 기준 좌우 60도 안의 아무 방향으로, 가능한 세기 범위 안에서 아무 세기로 튕긴 경우입니다. 나머지는 그 네모칸 한가운데에 멈추도록 정확히 겨눈 경우입니다.</p>
+                    <div class="table-wrap"><table>
+                        <thead><tr><th>방식</th><th>빽도</th><th>도</th><th>개</th><th>걸</th><th>윷</th><th>모</th><th>낙</th></tr></thead>
+                        <tbody>
+                            <tr><td>무작위</td><td>1.9%</td><td>64.9%</td><td>6.6%</td><td>5.1%</td><td>1.9%</td><td>1.4%</td><td>18.2%</td></tr>
+                            <tr><td>개 겨냥</td><td>0%</td><td>19.2%</td><td>80.8%</td><td>0%</td><td>0%</td><td>0%</td><td>0%</td></tr>
+                            <tr><td>걸 겨냥</td><td>0%</td><td>37.5%</td><td>0%</td><td>62.5%</td><td>0%</td><td>0%</td><td>0%</td></tr>
+                            <tr><td>윷 겨냥</td><td>0%</td><td>66.6%</td><td>0%</td><td>5.6%</td><td>20.9%</td><td>0%</td><td>6.9%</td></tr>
+                            <tr><td>빽도 겨냥</td><td>17.9%</td><td>70.8%</td><td>5.5%</td><td>0%</td><td>0%</td><td>0.6%</td><td>5.1%</td></tr>
+                            <tr><td>모 겨냥</td><td>1.7%</td><td>56.9%</td><td>0%</td><td>0%</td><td>0%</td><td>11.9%</td><td>29.5%</td></tr>
+                        </tbody>
+                    </table></div>
+                    <p>아무렇게나 튕기면 열에 여섯은 도이고, 모와 윷은 백 번에 한두 번으로 기본 윷(각 6.25%)보다 훨씬 드뭅니다. 개와 걸은 겨누면 자주 나옵니다. 모는 정확히 겨눠도 열 번에 한 번 남짓이고, 세 번쯤은 멍석 밖으로 나가 낙이 됩니다. 빗나가면 대개 도가 되니, 큰 수를 노릴지 개·걸을 챙길지는 말판을 보고 정하는 편이 좋습니다.</p>
+                    <p>AI도 노릴 칸을 정해서 튕기고, 난이도마다 조준 오차가 다릅니다. 쉬움은 도·개·걸 중 하나를 아무렇게나 고르고, 보통은 개와 걸 중 더 좋은 수가 나오는 쪽을, 어려움은 적중률까지 따져 다섯 결과 중에서 고릅니다. 개를 노렸을 때 실제로 개가 나오는 비율은 쉬움 62%, 보통 75%, 어려움 79%였습니다(5,000번씩 측정). 보통과 어려움은 함정이 있는 칸을 피하려 하고, 함정 카드를 뽑으면 상대가 곧 멈출 만한 칸에 놓습니다.</p>
+                </section>
+
+                <section class="info-section">
                     <h2>자주 묻는 질문</h2>
                     <ul class="rule-list">
                         <li><strong>윷/모가 계속 나오면?</strong> 나올 때마다 계속 추가로 던질 수 있습니다. 운이 좋으면 한 차례에 크게 전진합니다.</li>
@@ -423,6 +510,9 @@
                         <li><strong>빽도가 나오면 어떻게 되나요?</strong> 판에 있는 내 말 하나를 1칸 뒤로 이동합니다. 아직 낸 말이 없다면 이 결과는 쓸 수 없어 다른 말을 움직이거나 턴이 넘어갑니다.</li>
                         <li><strong>빽도는 손해이기만 한가요?</strong> 꼭 그렇지는 않습니다. 상대에게 잡히기 직전인 칸에 내 말이 서 있다면, 빽도로 한 칸 물러나는 게 오히려 그 칸을 피하는 방어 수단이 될 수 있습니다.</li>
                         <li><strong>몇 명까지 할 수 있나요?</strong> 온라인 대전과 같은 기기 대전은 2명부터 4명까지 할 수 있습니다. 온라인은 방장이 시작을 누르면 모인 사람끼리 시작하고, 판 도중에 누가 나가도 남은 사람끼리 이어 갑니다. AI 대전은 1대1입니다.</li>
+                        <li><strong>도깨비 윷에서도 모가 잘 나오나요?</strong> 노리기에 달렸습니다. 아무렇게나 튕기면 1.4%로 기본 윷(6.25%)보다 훨씬 드물지만, 모 칸 한가운데를 정확히 겨누면 손떨림이 있어도 11.9%가 모입니다. 대신 29.5%는 멍석 밖으로 나가 낙이 되고, 나머지는 거의 도입니다.</li>
+                        <li><strong>내가 놓은 함정에 나도 걸리나요?</strong> 네. 함정은 누가 놓았는지 따지지 않고 그 칸에 멈춘 말을 잡습니다. 약한 함정은 두 칸 뒤로 물러나고, 강한 함정은 대기로 돌아갑니다. 지나가기만 하면 걸리지 않고, 한 번 걸린 함정은 사라집니다.</li>
+                        <li><strong>온라인에서 튕긴 결과는 누가 정하나요?</strong> 서버가 정합니다. 내 화면은 당긴 방향과 세기만 보내고, 서버가 손떨림을 더해 멈출 자리를 계산한 뒤 방에 있는 모두에게 같은 값을 보냅니다. 그래서 모든 화면에서 윷가락이 똑같이 날아가 같은 자리에 멈춥니다. 도깨비 주머니 카드도 서버가 뽑고, 카드를 쓰기 전에 새로고침해도 같은 카드가 다시 나옵니다.</li>
                     </ul>
                 </section>
             
@@ -485,7 +575,7 @@
                     </ul>
                     <p>A single throw moves you about 2.2 spaces on average. The chance of rolling Yut or Mo and earning another throw is 12.5% combined, about one in eight, which is rarer than it feels.</p>
                     <p>Those numbers give you a tip you can use right away. Looking at a single throw, your mal is most likely to be captured when it sits <strong>two spaces ahead</strong> of an opponent's mal (37.5%), then three spaces ahead (25%), then one space ahead (18.75%). Four or five spaces ahead, the opponent needs a Yut or Mo, so you're much safer there. When you get to choose where a mal stops, avoid the spots two or three spaces in front of an opponent.</p>
-                    <p>In online games, neither player's screen throws the sticks. The server throws them and sends the same result to both players, so neither side can see it in advance or change it.</p>
+                    <p>In online games, neither player's screen throws the sticks. The server throws them and sends the same result to everyone in the room, so no one can see it in advance or change it.</p>
                 </section>
 
                 <section class="info-section">
@@ -508,6 +598,43 @@
                 </section>
 
                 <section class="info-section">
+                    <h2>Dokkaebi Yut: Flick, Then Open the Goblin Pouch</h2>
+                    <p>Dokkaebi Yut is a variant made for Omokboard. The board and the way mal move are exactly the same as Classic Yut, with two differences. Instead of pressing a button to throw, you flick the sticks onto a straw mat yourself, and when a mal stops on one of the purple goblin (dokkaebi) spaces, you draw a card from the goblin pouch. Pick "Dokkaebi Yut" on the start screen to play it on one device, against the AI, or online. The 5 or 6 goblin spaces are placed fresh every game.</p>
+                    <p><strong>How to flick.</strong> Press "Flick onto the mat" and the mat opens where the board was. Press on the sticks, pull back, and let go: they fly the opposite way, and the farther you pull, the harder they go. A tiny tap does nothing. Five squares are spread over the mat. Gae is the largest, then Geol, Yut, Backdo, and Mo, the smallest. If the sticks stop inside a square, that is your result; the rest of the mat is all Do. Before you flick, press "See the board" to go back and check where every mal stands, then come back to the mat.</p>
+                    <p>Your hand shakes a little on release: up to about 14 degrees of direction and 32% of power, so aiming at the same spot won't land in the same place every time. If the sticks leave the mat, it's an <strong>Out</strong>. That result is lost, along with any extra throw you earned from a Yut or Mo. If you already have results saved from earlier throws, you move with those; otherwise your turn passes.</p>
+                    <p><strong>The goblin pouch.</strong> When a mal moved by a throw stops on a goblin space, you draw a card. A mal that reaches a goblin space by a card's move doesn't draw again.</p>
+                    <div class="table-wrap"><table>
+                        <thead><tr><th>Card</th><th>Effect</th><th>Chance</th></tr></thead>
+                        <tbody>
+                            <tr><td>Throw Again</td><td>Flick once more</td><td>15.8%</td></tr>
+                            <tr><td>Goblin Stride</td><td>That mal moves two spaces forward. If it lands on an opponent, it captures and you throw again</td><td>15.8%</td></tr>
+                            <tr><td>Stumble</td><td>That mal steps back one space, capturing an opponent there if there is one</td><td>10.5%</td></tr>
+                            <tr><td>Swap Places</td><td>Trade spots with one opponent mal on the board. You can decline</td><td>10.5%</td></tr>
+                            <tr><td>Goblin Hat</td><td>Until your next turn, that mal can't be captured and can't be targeted by Swap Places or Goblin Prank</td><td>10.5%</td></tr>
+                            <tr><td>Goblin Prank</td><td>The opponent mal closest to finishing steps back one space</td><td>10.5%</td></tr>
+                            <tr><td>Weak Trap</td><td>Set a trap on a space you choose. A mal caught there steps back two spaces</td><td>10.5%</td></tr>
+                            <tr><td>Strong Trap</td><td>Set a trap on a space you choose. A mal caught there goes back to waiting and starts over</td><td>5.3%</td></tr>
+                            <tr><td>Dud</td><td>Nothing happens</td><td>10.5%</td></tr>
+                        </tbody>
+                    </table></div>
+                    <p><strong>Traps.</strong> You can set a trap anywhere except the start, a goblin space, or a space that already holds a mal or another trap, and everyone can see it. Passing over a trap is safe; only a mal that stops there is caught. It doesn't matter who set it, so you can walk into your own. Stacked mal are caught together, and the Goblin Hat doesn't help. A trap is gone once it has caught someone. A mal pushed back captures any opponent it lands on, and if it lands on another trap, that one goes off too.</p>
+                    <p><strong>What comes up when you flick.</strong> We flicked 20,000 times each with the mat's own physics, hand shake included (measured December 13, 2026). "Random" means any direction within 60 degrees of straight up, at any power the game allows. The other rows are precise flicks that would stop dead center in that square.</p>
+                    <div class="table-wrap"><table>
+                        <thead><tr><th>Flick</th><th>Backdo</th><th>Do</th><th>Gae</th><th>Geol</th><th>Yut</th><th>Mo</th><th>Out</th></tr></thead>
+                        <tbody>
+                            <tr><td>Random</td><td>1.9%</td><td>64.9%</td><td>6.6%</td><td>5.1%</td><td>1.9%</td><td>1.4%</td><td>18.2%</td></tr>
+                            <tr><td>Aim at Gae</td><td>0%</td><td>19.2%</td><td>80.8%</td><td>0%</td><td>0%</td><td>0%</td><td>0%</td></tr>
+                            <tr><td>Aim at Geol</td><td>0%</td><td>37.5%</td><td>0%</td><td>62.5%</td><td>0%</td><td>0%</td><td>0%</td></tr>
+                            <tr><td>Aim at Yut</td><td>0%</td><td>66.6%</td><td>0%</td><td>5.6%</td><td>20.9%</td><td>0%</td><td>6.9%</td></tr>
+                            <tr><td>Aim at Backdo</td><td>17.9%</td><td>70.8%</td><td>5.5%</td><td>0%</td><td>0%</td><td>0.6%</td><td>5.1%</td></tr>
+                            <tr><td>Aim at Mo</td><td>1.7%</td><td>56.9%</td><td>0%</td><td>0%</td><td>0%</td><td>11.9%</td><td>29.5%</td></tr>
+                        </tbody>
+                    </table></div>
+                    <p>Flick carelessly and you get Do about six times in ten, while Mo and Yut come up only once or twice in a hundred, far rarer than in Classic Yut (6.25% each). Gae and Geol come up often if you aim. Mo is a little over one in ten even with a perfect aim, and about three in ten of those flicks sail off the mat. A miss usually means Do, so check the board before deciding between a big result and a safer Gae or Geol.</p>
+                    <p>The AI picks a square too, and each difficulty aims with a different amount of error. Easy picks Do, Gae, or Geol at random; Normal picks whichever of Gae or Geol leads to the better move; Hard weighs its hit rate and chooses among Do, Gae, Geol, Yut, and Mo. When aiming at Gae, the AI actually hits it 62% of the time on Easy, 75% on Normal, and 79% on Hard (5,000 tries each). Normal and Hard also try to stay off trapped spaces, and when they draw a trap card they set it where you are likely to stop next.</p>
+                </section>
+
+                <section class="info-section">
                     <h2>FAQ</h2>
                     <ul class="rule-list">
                         <li><strong>What if I keep rolling Yut or Mo?</strong> Every one earns another throw, so a lucky streak can advance you dramatically in a single turn.</li>
@@ -516,6 +643,9 @@
                         <li><strong>What happens when I roll Backdo?</strong> One of your mal already on the board moves back one space. If you have no mal on the board yet, this result can't be used. You'll move a different mal instead, or your turn passes if nothing else is available.</li>
                         <li><strong>Is Backdo always a loss?</strong> Not necessarily. If one of your mal is sitting right where an opponent could capture it next, retreating one space with Backdo can actually be a defensive move that saves it.</li>
                         <li><strong>How many people can play?</strong> Online and same-device games take 2 to 4 players. Online, the game starts when the host presses Start, and if someone leaves mid-game the rest keep playing. Games against the AI are one-on-one.</li>
+                        <li><strong>Does Mo still come up in Dokkaebi Yut?</strong> It depends on your aim. Careless flicks give Mo only 1.4% of the time, against 6.25% in Classic Yut. Aim squarely at the center of the Mo square and you get it 11.9% of the time, even with the hand shake. The catch is that 29.5% of those flicks go off the mat as an Out, and nearly all the rest are Do.</li>
+                        <li><strong>Can I be caught by my own trap?</strong> Yes. A trap catches any mal that stops on it, no matter who set it. A weak trap sends the mal back two spaces and a strong trap sends it back to waiting. Passing over is safe, and a trap disappears once it has caught someone.</li>
+                        <li><strong>Who decides the result of a flick online?</strong> The server. Your screen only sends the direction and power you pulled. The server adds the hand shake, works out where the sticks stop, and sends the same numbers to everyone in the room, so the sticks fly the same way and stop in the same spot on every screen. The server also draws the goblin pouch cards, and reloading before you use a card brings back the same card.</li>
                     </ul>
                 </section>
             
@@ -587,8 +717,10 @@
     </div>
 
     <script src="/lang.js?v=13"></script>
-    <script src="/yut.js?v=8"></script>
-    <script src="/adapters/yut.js?v=2"></script>
+    <script src="/yut-mat.js?v=3"></script>
+    <script src="/yut.js?v=13"></script>
+    <script type="module">import * as F from '/yut-dokkaebi.mjs?v=2'; window.YutFlick = F;</script>
+    <script src="/adapters/yut.js?v=4"></script>
     <script src="/multiplayer.js?v=6"></script>
     <script>
     // 온라인 대전 진입점(2~4명). 같은 기기·AI 모드는 건드리지 않는다.
@@ -674,7 +806,8 @@
         // 로비: 모인 사람 목록. 방장만 시작할 수 있고, 2명 이상이어야 켜진다.
         onLobby(seats, host) {
           const en = window.i18n.getLang() === "en";
-          countEl.textContent = seats.length + " / 4";
+          const dk = window.yutGame.rule === "dokkaebi";
+          countEl.textContent = seats.length + " / 4" + (dk ? (en ? " · Dokkaebi Yut" : " · 도깨비 윷") : "");
           playersEl.replaceChildren(...seats.map((s) => {
             const c = YUT_COLORS[YUT_KEY_OF[s]];
             const li = document.createElement("li");
@@ -716,9 +849,13 @@
           game: window.yutGame,
           adapter: window.OmokboardAdapters.yut,
           ui,
+          initialState: { rule: window.yutGame.rule }, // 방을 만들 때만 쓰인다. 들어온 사람은 방의 규칙을 받는다
         });
         // 윷 던지기는 서버가 뽑는다 — 버튼을 누르면 요청만 보낸다.
         window.yutGame.hooks.requestThrow = () => mpSession.throwDice();
+        // 도깨비 윷: 튕긴 세기·방향과 주머니 열기도 서버가 흔들림·카드를 정해 모두에게 보낸다
+        window.yutGame.hooks.requestFlick = (vx, vy) => mpSession.send("flick", { vx, vy }, true);
+        window.yutGame.hooks.requestDraw = () => mpSession.send("draw", {}, true);
       }
 
       window.yutGame.onGameOver = () => {

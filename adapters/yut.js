@@ -16,8 +16,13 @@
 
   function serializeState(game) {
     const players = {};
-    for (const k of YUT_KEYS) players[k] = { tokens: game.players[k].tokens.slice(), done: game.players[k].done };
+    for (const k of YUT_KEYS) players[k] = { tokens: game.players[k].tokens.slice(), done: game.players[k].done, shieldNode: game.players[k].shieldNode ?? null };
     return {
+      rule: game.rule,
+      nodes: game.nodes.slice(),
+      traps: game.traps,
+      trapHit: game.trapHit, // 방금 걸린 함정: 받은 쪽도 알림을 띄운다
+      pouch: game.pouch, // 주머니를 연 채로 보낸 상태: 받은 쪽이 새로고침해도 카드를 다시 요청한다
       players,
       results: game.results.map((r) => ({ ...r })),
       canThrow: game.canThrow,
@@ -33,14 +38,23 @@
     if (!state.players) { game.setupOnline(state); return; }
     for (const k of YUT_KEYS) {
       const p = state.players[k];
-      game.players[k] = { tokens: p ? p.tokens.slice() : [YUT_WAIT, YUT_WAIT, YUT_WAIT, YUT_WAIT], done: p ? p.done : 0 };
+      game.players[k] = { tokens: p ? p.tokens.slice() : [YUT_WAIT, YUT_WAIT, YUT_WAIT, YUT_WAIT], done: p ? p.done : 0, shieldNode: p?.shieldNode ?? null };
     }
+    // 재생 중인 멍석·카드 선택은 새 상태로 덮는다(상태가 이미 그 뒤를 담고 있다)
+    game.clearDokkaebi();
+    game.rule = state.rule === 'dokkaebi' ? 'dokkaebi' : 'basic';
+    game.nodes = (state.nodes || []).slice();
+    game.traps = (state.traps || []).map((t) => ({ ...t }));
+    if (state.trapHit) game.showTrapBanner(state.trapHit);
+    game.pouch = state.pouch ?? null;
     game.order = state.seats && state.seats.length ? state.seats.map((s) => YUT_KEY_OF[s]) : ['p1', 'p2'];
     game.results = (state.results || []).map((r) => ({ ...r }));
     game.canThrow = state.canThrow;
     game.phase = state.phase;
     // state.turn은 multiplayer.js가 서버 turn(좌석 이름)으로 덮어써서 넘긴다.
     game.current = YUT_KEY_OF[state.turn] || game.order[0];
+    // 주머니를 연 상태면 카드가 올 때까지 입력을 막는다(카드는 서버가 뽑아 보낸다)
+    game.busy = game.pouch != null;
     // 상대가 고르던 중간 선택은 내 화면에 남기지 않는다.
     game.selectedToken = null;
     game.destOptions = [];
@@ -74,6 +88,12 @@
       game.applyServerThrow(sticks, mine);
     },
 
+    // 도깨비 윷: 서버가 흔들림을 더한 튕김(flick)과 주머니에서 뽑은 카드(card). 모두가 같은 장면을 본다.
+    onMessage(game, msg, myColor) {
+      if (msg.type === 'flick') game.applyServerFlick(msg.vx, msg.vy, msg.result, msg.turn === myColor);
+      else if (msg.type === 'card') game.applyServerCard(msg.card, msg.turn === myColor);
+    },
+
     onLocalMove(game, cb) {
       game.hooks.afterMove = (m) => cb({
         nextTurn: m.nextTurn,
@@ -83,6 +103,7 @@
 
     setInputEnabled(game, on) {
       game.inputLocked = !on;
+      if (on) game.resumePouch();
       game.updateThrowBtn();
       game.updateGlow();
       game.updateStatus();

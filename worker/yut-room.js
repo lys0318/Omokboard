@@ -3,6 +3,7 @@
 // 2인 방과 다른 점: 방장이 '시작'을 눌러야 시작하고, 시작한 방엔 새로 못 들어오며,
 // 판 중에 나간 사람은 자리만 빼고 남은 사람끼리 계속한다.
 import * as Y from './yut.mjs';
+import * as Dk from '../yut-dokkaebi.mjs';
 import { GRACE_MS, ROOM_TTL_MS } from './room.js';
 
 const rand = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
@@ -96,7 +97,7 @@ export async function start(room, ws) {
     const first = seats[0];
     const state = Y.gameState(r.get('rule'), seats, rand);
     await room.ctx.storage.put({
-      players, status: 'playing', turn: first, first, seq: 0, occupied: [], state,
+      players, status: 'playing', turn: first, first, seq: 0, occupied: [], state, heldCard: null,
       rematchReady: {}, graceDeadline: null, lastActivityAt: Date.now(),
     });
     return { all: { type: 'start', turn: first, seats, state } };
@@ -139,7 +140,7 @@ export async function close(room, ws) {
 }
 
 // ─── 판 중 나감·유예 만료·재대결 ─────────────────────────────
-const KEYS = ['players', 'status', 'turn', 'seq', 'state', 'rule', 'first', 'rematchReady'];
+const KEYS = ['players', 'status', 'turn', 'seq', 'state', 'rule', 'first', 'rematchReady', 'heldCard'];
 
 async function load(room) {
   const r = await room.ctx.storage.get(KEYS);
@@ -149,7 +150,7 @@ async function load(room) {
 async function save(room, r) {
   await room.ctx.storage.put({
     players: r.players, status: r.status, turn: r.turn, seq: r.seq ?? 0, state: r.state,
-    first: r.first ?? null, rematchReady: r.rematchReady ?? {},
+    first: r.first ?? null, rematchReady: r.rematchReady ?? {}, heldCard: r.heldCard ?? null,
     graceDeadline: earliestGrace(r.players), lastActivityAt: Date.now(),
   });
 }
@@ -161,7 +162,7 @@ const statusOf = (players) =>
 function startRematch(r) {
   const first = Y.nextActive(r.players, r.first ?? r.turn);
   Object.assign(r, {
-    first, turn: first, seq: 0, rematchReady: {}, status: statusOf(r.players),
+    first, turn: first, seq: 0, rematchReady: {}, status: statusOf(r.players), heldCard: null,
     state: Y.gameState(r.rule, Y.activeSeats(r.players), rand),
   });
   return { type: 'rematch_start', turn: first, state: r.state };
@@ -190,7 +191,7 @@ function removeSeat(r, seat, onFew) {
 // '나가기'로 혼자 남으면 같은 방 코드의 로비로 돌아가 새 사람을 받는다(2인 방과 같다).
 function toLobby(r) {
   Object.assign(r, {
-    status: 'waiting', seq: 0, state: Y.lobbyState(r.rule), rematchReady: {}, first: null,
+    status: 'waiting', seq: 0, state: Y.lobbyState(r.rule), rematchReady: {}, first: null, heldCard: null,
     turn: Y.hostOf(r.players) ?? 'black',
   });
   return [{ type: 'status', status: 'waiting', reason: 'OPPONENT_LEFT_ROOM' }, lobbyMsg(r.players)];
@@ -254,4 +255,39 @@ export async function rematch(room, ws) {
   });
   if (started) { room.broadcast(started); return; }
   sendOthers(room, ws, { type: 'rematch_wait', color });
+}
+
+// ─── 도깨비 윷: 멍석 튕기기·도깨비 주머니 ───────────────────────
+// 둘 다 차례를 넘기지 않고 seq만 올린다(onThrow와 같다). 난수는 서버가 뽑는다.
+async function dokkaebiTurn(room, ws, msg, check) {
+  const { color } = ws.deserializeAttachment() ?? {};
+  const r = await room.ctx.storage.get(['turn', 'seq', 'state', 'rule']);
+  const seq = r.get('seq') ?? 0, turn = r.get('turn');
+  const reject = (reason) => room.send(ws, { type: 'rejected', reason, state: r.get('state'), seq, turn });
+  if (r.get('rule') !== 'dokkaebi') return reject('NOT_DOKKAEBI');
+  if (msg.seq !== seq + 1) return reject('SEQ_MISMATCH');
+  if (color !== turn) return reject('NOT_YOUR_TURN');
+  const fail = check?.();
+  if (fail) return reject(fail);
+  await room.ctx.storage.put({ seq: seq + 1, lastActivityAt: Date.now() });
+  return { seq: seq + 1, turn };
+}
+
+export async function flick(room, ws, msg) {
+  const ok = await dokkaebiTurn(room, ws, msg, () => (Dk.isValidFlick(msg.vx, msg.vy) ? null : 'BAD_FLICK'));
+  if (!ok) return;
+  const { vx, vy } = Dk.wobble(msg.vx, msg.vy, rand(), rand());
+  room.broadcast({ type: 'flick', vx, vy, result: Dk.simulate(vx, vy).result, ...ok });
+  await room.rescheduleAlarm();
+}
+
+export async function draw(room, ws, msg) {
+  const ok = await dokkaebiTurn(room, ws, msg);
+  if (!ok) return;
+  // 판이 움직이지 않았는데 또 열면(새로고침 등) 같은 주머니다: 같은 카드를 다시 준다(다시 뽑기 방지)
+  const held = await room.ctx.storage.get('heldCard');
+  const card = held && held.seq === ok.seq - 1 ? held.card : Dk.drawCard(rand());
+  await room.ctx.storage.put('heldCard', { seq: ok.seq, card });
+  room.broadcast({ type: 'card', card, ...ok });
+  await room.rescheduleAlarm();
 }

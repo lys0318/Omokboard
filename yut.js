@@ -14,7 +14,28 @@ const YUT_COLORS = {
     p3: { fill: '#22c55e', light: '#86efac', text: '#86efac', ko: '초록', en: 'Green' },
     p4: { fill: '#eab308', light: '#fde047', text: '#fde047', ko: '노랑', en: 'Yellow' },
 };
-const yutFreshPlayer = () => ({ tokens: [YUT_WAIT, YUT_WAIT, YUT_WAIT, YUT_WAIT], done: 0 });
+// shieldNode: 도깨비 감투(보호막)를 쓴 칸. 주인 차례가 다시 오면 사라진다
+const yutFreshPlayer = () => ({ tokens: [YUT_WAIT, YUT_WAIT, YUT_WAIT, YUT_WAIT], done: 0, shieldNode: null });
+// 도깨비 주머니 카드 이름(화면용). 효과는 applyCard
+const YUT_CARD_TEXT = {
+    again:  { ko: '한 번 더! · 윷을 한 번 더 던져요', en: 'Throw Again · Flick once more' },
+    fwd2:   { ko: '도깨비 발걸음 · 두 칸 앞으로', en: 'Goblin Stride · +2' },
+    back1:  { ko: '헛발질 · 한 칸 뒤로', en: 'Stumble · −1' },
+    swap:   { ko: '자리 바꾸기 · 상대 말과 자리를 바꿔요', en: 'Swap Places · Trade spots with a rival' },
+    shield: { ko: '도깨비 감투 · 다음 내 차례까지 안 잡힘', en: "Goblin Hat · Can't be caught" },
+    leader: { ko: '도깨비 장난 · 선두 한 칸 뒤로', en: 'Goblin Prank · Leader −1' },
+    trap:       { ko: '약한 함정 · 원하는 칸에 설치, 걸리면 두 칸 뒤로', en: 'Weak Trap · Set it on any space, −2 if caught' },
+    trapStrong: { ko: '강한 함정 · 원하는 칸에 설치, 걸리면 처음부터', en: 'Strong Trap · Set it on any space, back to the start if caught' },
+    dud:    { ko: '꽝 · 아무 일도 없어요', en: 'Dud · Nothing happens' },
+};
+
+// AI가 노린 구역에 실제로 들어갈 확률(난이도별). node scripts/yut-flick-stats.mjs --ai 의 출력
+const AI_HIT = {
+    easy:   { 도: 1, 개: 0.62, 걸: 0.48, 윷: 0.17, 모: 0.11 },
+    normal: { 도: 1, 개: 0.75, 걸: 0.6, 윷: 0.21, 모: 0.12 },
+    hard:   { 도: 1, 개: 0.79, 걸: 0.61, 윷: 0.21, 모: 0.12 },
+};
+const yutGauss = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
 
 class YutGame {
     constructor() {
@@ -30,6 +51,10 @@ class YutGame {
         this.players = {};
         for (const k of YUT_KEYS) this.players[k] = yutFreshPlayer();
         this.order = ['p1', 'p2'];  // 이번 판 참가자(차례 순서). 같은 기기·온라인은 2~4명
+        this.rule = 'basic';        // 'basic' | 'dokkaebi'
+        this.nodes = [];            // 도깨비 칸(도깨비 윷만)
+        this.traps = [];            // 설치된 함정 [{ node, strong }]
+        this.trapHit = null;        // 방금 걸린 함정 { key, strong }(알림용)
         this.playerCount = 2;
         this.current = 'p1';
         this.gameMode = 'pvp';
@@ -37,7 +62,12 @@ class YutGame {
         this.difficulty = 'normal';
         this.results = [];          // [{v,name}]
         this.canThrow = true;
-        this.phase = 'throw';       // 'throw' | 'selectToken' | 'selectDest'
+        this.phase = 'throw';       // 'throw' | 'selectToken' | 'selectDest' | 'pouch' | 'selectSpot'
+        this.view = 'board';        // 'board' | 'mat'(도깨비 윷 멍석)
+        this.pouch = null;          // 도깨비 주머니를 여는 칸(카드를 기다리는 중)
+        this.drawPending = false;   // 온라인: 카드를 요청하고 기다리는 중
+        this.spotOptions = [];      // 카드로 고를 수 있는 칸(자리 바꾸기 대상·함정 놓을 칸)
+        this.pickCard = null;       // 칸을 고르는 중인 카드
         this.selectedToken = null;
         this.destOptions = [];      // [{v,name,dest,x,y}]
         this.isGameOver = false;
@@ -50,6 +80,10 @@ class YutGame {
 
         this.canvas = document.getElementById('yut-canvas');
         this.ctx = this.canvas.getContext('2d');
+        this.mat = typeof YutMat !== 'undefined' ? new YutMat(this) : null;
+        this.cardEl = document.getElementById('yut-card');
+        this.spotSkipBtn = document.getElementById('yut-spot-skip');
+        this.peekBtn = document.getElementById('yut-peek');
         this.statusEl = document.getElementById('yut-status');
         this.throwBtn = document.getElementById('yut-throw-btn');
         this.resultsEl = document.getElementById('yut-results');
@@ -88,7 +122,20 @@ class YutGame {
 
     bindEvents() {
         this.throwBtn.addEventListener('click', () => this.onThrow());
+        this.peekBtn?.addEventListener('click', () => this.closeMat());
         this.canvas.addEventListener('click', (e) => this.onCanvasClick(e));
+        this.spotSkipBtn?.addEventListener('click', () => { if (this.phase === 'selectSpot') this.finishCard(this.pickCard, null); });
+        // 1단계: 규칙(기본 윷·도깨비 윷)
+        for (const rule of ['basic', 'dokkaebi']) document.getElementById(`yut-rule-${rule}`)?.addEventListener('click', () => {
+            this.rule = rule;
+            document.getElementById('yut-step-rule').classList.add('hidden');
+            document.getElementById('yut-step-mode').classList.remove('hidden');
+            this.updateThrowBtn();
+        });
+        document.getElementById('yut-mode-back')?.addEventListener('click', () => {
+            document.getElementById('yut-step-mode').classList.add('hidden');
+            document.getElementById('yut-step-rule').classList.remove('hidden');
+        });
         // 같은 기기: 인원(2~4)을 고른 뒤 시작
         document.getElementById('yut-pvp-btn').addEventListener('click', () => {
             document.getElementById('yut-step-mode').classList.add('hidden');
@@ -120,9 +167,8 @@ class YutGame {
     showModeScreen() {
         this.stopGlow();
         this.modeOverlay.classList.remove('hidden');
-        document.getElementById('yut-step-mode').classList.remove('hidden');
-        document.getElementById('yut-step-diff').classList.add('hidden');
-        document.getElementById('yut-step-count').classList.add('hidden');
+        document.getElementById('yut-step-rule')?.classList.remove('hidden');
+        for (const s of ['mode', 'diff', 'count', 'online', 'online-join']) document.getElementById(`yut-step-${s}`)?.classList.add('hidden');
     }
 
     // count: 같은 기기 인원(2~4). AI 대전은 늘 1대1, 온라인은 방의 자리 목록(setupOnline)을 따른다.
@@ -136,10 +182,20 @@ class YutGame {
         this.reset();
     }
 
+    // 새 판을 차리면(reset·setupOnline) 지난 판이 예약해 둔 일은 버린다
+    later(fn, ms) {
+        const no = this.gameNo;
+        setTimeout(() => { if (no === this.gameNo) fn(); }, ms);
+    }
+
     reset() {
+        this.gameNo = (this.gameNo || 0) + 1;
         for (const k of YUT_KEYS) this.players[k] = yutFreshPlayer();
         this.order = YUT_KEYS.slice(0, this.playerCount || 2);
         this.current = this.order[0];
+        // 온라인은 방이 도깨비 칸을 정해 준다(setupOnline). 로컬은 판마다 새로 뽑는다
+        if (this.gameMode !== 'online') this.nodes = this.rule === 'dokkaebi' ? YutFlick.placeDokkaebi(Math.random) : [];
+        this.traps = []; this.trapHit = null;
         this.results = [];
         this.canThrow = true;
         this.phase = 'throw';
@@ -147,6 +203,7 @@ class YutGame {
         this.destOptions = [];
         this.isGameOver = false;
         this.busy = false;
+        this.clearDokkaebi();
         this.throwResultEl.textContent = '';
         this.stopGlow();
         this.renderResults();
@@ -175,14 +232,45 @@ class YutGame {
 
     onThrow() {
         if (this.isGameOver || this.busy || !this.canThrow) return;
+        if (this.pouch != null || this.phase === 'selectSpot' || this.view === 'mat') return;
         if (this.gameMode === 'ai' && this.current === 'p2') return;
+        if (this.gameMode === 'online' && this.inputLocked) return;
+        // 도깨비 윷: 멍석을 열어 당겨서 튕긴다
+        if (this.rule === 'dokkaebi') { this.openMat(); return; }
         // 온라인에서는 내가 직접 뽑지 않는다 — 서버가 뽑아 양쪽에 뿌려준다.
-        if (this.gameMode === 'online') {
-            if (this.inputLocked) return;
-            this.hooks.requestThrow?.();
-            return;
-        }
+        if (this.gameMode === 'online') { this.hooks.requestThrow?.(); return; }
         this.doThrow();
+    }
+
+    // 도깨비 윷: 멍석을 열고 튕기기를 받는다. 온라인은 서버가 흔들림·결과를 정해 모두에게 보낸다
+    openMat() {
+        if (!this.mat) return;
+        this.mat.open({ interactive: true, onShot: (vx, vy) => {
+            if (this.gameMode === 'online') { this.hooks.requestFlick?.(vx, vy); this.updateThrowBtn(); return; }
+            const w = YutFlick.wobble(vx, vy, Math.random(), Math.random());
+            this.applyServerFlick(w.vx, w.vy, YutFlick.simulate(w.vx, w.vy).result, true);
+        } });
+        this.updateThrowBtn();
+    }
+    // 튕기기 전에 말판을 다시 본다. '멍석에 튕기기'로 돌아온다
+    closeMat() {
+        if (this.view !== 'mat' || !this.mat.interactive) return;
+        this.mat.close();
+        this.updateThrowBtn();
+    }
+
+    // 튕긴 윷가락을 멍석에 재생하고 0.8초 결과를 보여 준 뒤 판으로 돌아가 반영한다
+    applyServerFlick(vx, vy, result, mine) {
+        if (this.isGameOver) return;
+        // 재생 중에 새 판 상태가 오면(clearDokkaebi) 이 결과는 버린다 — 상태가 이미 그 뒤를 담고 있다
+        const id = this.flickSeq = (this.flickSeq || 0) + 1;
+        const finish = () => { if (id !== this.flickSeq) return; this.busy = false; this.applyThrowResult(result, { emit: mine }); };
+        if (!this.mat) { finish(); return; }
+        this.busy = true;
+        if (this.view !== 'mat') this.mat.open({ interactive: false });
+        this.mat.interactive = false;
+        this.updateThrowBtn(); this.updateStatus();
+        this.mat.play(vx, vy).then(() => setTimeout(() => { if (id === this.flickSeq) this.mat.close(); finish(); }, 800));
     }
 
     // 서버가 뽑아준 윷가락을 반영한다. mine이면(내 차례면) 턴이 끝나는 경우
@@ -198,20 +286,32 @@ class YutGame {
     emitOnlineState() {
         if (this.gameMode !== 'online') return;
         this.hooks.afterMove?.({ nextTurn: YUT_SEAT[this.current] });
+        this.trapHit = null; // 알림은 한 번만 보낸다
     }
 
     doThrow(sticks, opts) {
-        const r = this.rollYut(sticks);
-        this.results.push(r);
-        const bonus = (r.name === '윷' || r.name === '모');
-        this.canThrow = bonus;
-        this.throwResultEl.textContent = (this.en ? this.engName(r.name) : r.name) + ' (' + r.v + ')' + (bonus ? (this.en ? ' — throw again!' : ' — 한 번 더!') : '');
+        this.applyThrowResult(this.rollYut(sticks), opts);
+    }
+
+    // 던진 결과 하나를 반영한다. r이 null이면 낙(멍석 밖): 이 결과는 없고, 윷·모로 생긴 한 번 더도 사라진다
+    applyThrowResult(r, opts) {
+        if (r) {
+            this.results.push(r);
+            const bonus = (r.name === '윷' || r.name === '모');
+            this.canThrow = bonus;
+            this.throwResultEl.textContent = (this.en ? this.engName(r.name) : r.name) + ' (' + r.v + ')' + (bonus ? (this.en ? ' — throw again!' : ' — 한 번 더!') : '');
+        } else {
+            this.canThrow = false;
+            this.throwResultEl.textContent = this.en ? 'Out! Off the mat' : '낙! 멍석 밖으로 나갔어요';
+        }
         this.renderResults();
         if (!this.hasAnyMove()) {
             // 움직일 말이 전혀 없음
             if (!this.canThrow) {
                 this.setStatusNoMove();
-                setTimeout(() => {
+                // 온라인에서 남이 던졌으면 차례는 던진 사람이 보낸 상태로만 넘어간다.
+                // 여기서도 넘기면, 그 상태가 이 타이머보다 먼저 왔을 때 한 사람을 건너뛴다
+                if (this.gameMode !== 'online' || opts?.emit) this.later(() => {
                     this.endTurn();
                     if (opts?.emit) this.emitOnlineState();
                 }, 900);
@@ -316,7 +416,17 @@ class YutGame {
         const pos = this.players[this.current].tokens[idx];
         if (pos === YUT_WAIT) return this.waitPos(this.current, this._waitOrder(this.current, idx));
         if (pos === YUT_FINISH || this.coords[pos] === undefined) return { x: -100, y: -100 };
-        return this.nodePos(pos);
+        const p = this.nodePos(pos), o = this.stackOffset(pos, this.current);
+        return { x: p.x + o.dx, y: p.y + o.dy };
+    }
+
+    // 한 칸에 여러 사람 말이 함께 설 때(보호막·카드 이동) 사람마다 자리를 비켜 준다
+    stackOffset(node, key) {
+        const here = this.order.filter(k => this.players[k].tokens.includes(node));
+        const i = here.indexOf(key), d = this.W * 0.022;
+        if (here.length < 2 || i < 0) return { dx: 0, dy: 0 };
+        if (here.length === 2) return { dx: i === 0 ? -d : d, dy: 0 };
+        return { dx: i % 2 ? d : -d, dy: i < 2 ? -d : d };
     }
     _waitOrder(player, idx) {
         // idx가 대기 말 중 몇 번째인지
@@ -342,9 +452,18 @@ class YutGame {
 
     // ─── 입력 (캔버스) ────────────────────────────────────────
     onCanvasClick(e) {
+        if (this.view === 'mat') return; // 멍석은 yut-mat.js가 포인터로 처리한다
         if (this.isGameOver || this.busy) return;
         if (this.gameMode === 'ai' && this.current === 'p2') return;
         if (this.gameMode === 'online' && this.inputLocked) return;
+        if (this.phase === 'selectSpot') {
+            const rect = this.canvas.getBoundingClientRect();
+            const x = (e.clientX - rect.left) * (this.canvas.width / rect.width);
+            const y = (e.clientY - rect.top) * (this.canvas.height / rect.height);
+            const pick = this.spotOptions.find(n => { const p = this.nodePos(n); return Math.hypot(x - p.x, y - p.y) < this.W * 0.06; });
+            if (pick != null) this.finishCard(this.pickCard, pick);
+            return;
+        }
         if (!this.results.length) {
             this.statusEl.textContent = this.canThrow ? (this.en ? 'Throw the yut' : '윷을 던지세요') : '';
             return;
@@ -401,8 +520,97 @@ class YutGame {
         if (res.captured) this.canThrow = true;
         this.draw();
         if (this.checkWin()) { this.stopGlow(); this.emitOnlineState(); return; }
+        if (res.dokkaebi) { this.openPouch(res.dest); return; }
         this.afterMovePhase();
         this.emitOnlineState();
+    }
+
+    // ─── 도깨비 주머니 ─────────────────────────────────────────
+    // 도깨비 칸에 멈췄다. 카드를 뽑는 동안은 입력을 막는다(온라인은 서버가 카드를 뽑는다)
+    openPouch(node) {
+        this.pouch = node; this.busy = true; this.phase = 'pouch';
+        this.selectedToken = null; this.destOptions = [];
+        this.stopGlow(); this.draw(); this.updateStatus(); this.updateThrowBtn();
+        if (this.gameMode === 'online') { this.emitOnlineState(); this.requestDrawOnce(); return; }
+        this.applyServerCard(YutFlick.drawCard(Math.random()), true);
+    }
+
+    requestDrawOnce() {
+        if (this.drawPending) return;
+        this.drawPending = true;
+        this.hooks.requestDraw?.();
+    }
+
+    // 주머니를 연 채 새로고침·재접속했으면 카드를 다시 요청한다(어댑터가 내 차례에 부른다)
+    resumePouch() {
+        if (this.gameMode !== 'online' || this.pouch == null || this.inputLocked) return;
+        this.requestDrawOnce();
+    }
+
+    // 뽑힌 카드: 모두에게 배너를 띄우고, 뽑은 사람만 효과를 낸다(상태는 그 사람이 move로 보낸다)
+    // drawPending은 효과를 낼 때(finishCard)까지 켜 둔다: 그 사이 resumePouch가 또 요청하지 않게
+    applyServerCard(card, mine) {
+        this.showCardBanner(card);
+        if (mine) this.later(() => this.resolveCard(card), 900);
+    }
+
+    showCardBanner(card) {
+        const t = YUT_CARD_TEXT[card];
+        if (t) this.showBanner('👹 ' + (this.en ? t.en : t.ko));
+    }
+    showTrapBanner({ key, strong }) {
+        const who = this.playerName(key);
+        this.showBanner('💥 ' + (this.en ? `${who} hit a ${strong ? 'strong trap · back to the start' : 'weak trap · −2'}`
+            : `${who} · ${strong ? '강한 함정에 걸려 처음부터' : '약한 함정에 걸려 두 칸 뒤로'}`));
+    }
+    showBanner(text) {
+        const el = this.cardEl;
+        if (!el) return;
+        el.textContent = text;
+        el.classList.remove('hidden');
+        clearTimeout(this._cardTimer);
+        this._cardTimer = setTimeout(() => el.classList.add('hidden'), 1600);
+    }
+
+    resolveCard(card) {
+        if (this.pouch == null) return;
+        const trap = card === 'trap' || card === 'trapStrong';
+        const spots = card === 'swap' ? this.swapTargets(this.current, this.pouch) : trap ? this.trapSpots() : [];
+        if (spots.length) {
+            if (this.gameMode === 'ai' && this.current === 'p2') {
+                this.finishCard(card, trap ? this.aiTrapChoice('p2', spots) : this.aiSwapChoice('p2', this.pouch));
+                return;
+            }
+            this.phase = 'selectSpot'; this.pickCard = card; this.spotOptions = spots; this.busy = false;
+            this.spotSkipBtn?.classList.remove('hidden');
+            this.updateStatus(); this.updateThrowBtn(); this.updateGlow(); this.draw();
+            return;
+        }
+        this.finishCard(card, null);
+    }
+
+    finishCard(card, choice) {
+        const key = this.current, node = this.pouch;
+        this.spotSkipBtn?.classList.add('hidden');
+        this.spotOptions = []; this.pickCard = null;
+        this.applyCard(card, key, node, choice);
+        this.pouch = null; this.drawPending = false;
+        const aiTurn = this.gameMode === 'ai' && key === 'p2';
+        if (!aiTurn) this.busy = false;
+        this.draw();
+        if (this.checkWin()) { this.busy = false; this.stopGlow(); this.emitOnlineState(); return; }
+        if (aiTurn) { this.later(() => this.aiMove(), 650); return; }
+        this.afterMovePhase();
+        this.emitOnlineState();
+    }
+
+    // 판을 새로 차리거나 차례가 바뀔 때 멍석·주머니 상태를 비운다
+    clearDokkaebi() {
+        this.flickSeq = (this.flickSeq || 0) + 1; // 재생 중인 튕김 결과를 무효로
+        if (this.view === 'mat') this.mat?.close();
+        this.view = 'board';
+        this.pouch = null; this.drawPending = false; this.spotOptions = []; this.pickCard = null;
+        this.spotSkipBtn?.classList.add('hidden');
     }
 
     afterMovePhase() {
@@ -415,29 +623,112 @@ class YutGame {
         this.draw();
     }
 
-    executeMove(player, tokenIdx, value) {
+    // fromCard: 카드로 움직인 경우(도깨비 칸에 멈춰도 주머니를 다시 열지 않는다)
+    executeMove(player, tokenIdx, value, fromCard = false) {
         const p = this.players[player];
         const startPos = p.tokens[tokenIdx];
         const dest = this.travel(startPos, value).pos;
         let group = startPos === YUT_WAIT ? [tokenIdx] : this.tokensAt(player, startPos);
         group.forEach(i => { p.tokens[i] = dest; });
+        // 보호막은 묶음을 따라간다(판 밖으로 나가면 사라진다)
+        if (startPos !== YUT_WAIT && p.shieldNode === startPos) p.shieldNode = (dest === YUT_FINISH || dest === YUT_WAIT) ? null : dest;
         let captured = false, finished = false;
         if (dest === YUT_FINISH) { group.forEach(() => p.done++); finished = true; }
-        else {
-            // 도착 칸에 있는 다른 모든 사람의 말을 잡는다(판에 없는 사람은 제외)
+        else if (dest !== YUT_WAIT) { // 빽도로 대기로 돌아간 건 잡기가 아니다
+            // 도착 칸에 있는 다른 모든 사람의 말을 잡는다(판에 없는 사람·보호막 칸 주인은 제외)
             for (const opp of this.order) {
-                if (opp === player) continue;
+                if (opp === player || this.players[opp].shieldNode === dest) continue;
                 const hit = this.tokensAt(opp, dest);
                 if (hit.length) { hit.forEach(i => this.players[opp].tokens[i] = YUT_WAIT); captured = true; }
             }
         }
-        return { dest, captured, finished };
+        const dokkaebi = this.rule === 'dokkaebi' && !fromCard && !finished && dest !== YUT_WAIT && this.nodes.includes(dest);
+        if (this.springTrap(player, dest)) captured = true;
+        return { dest, captured, finished, dokkaebi };
+    }
+
+    trapAt(node) { return this.traps?.find(t => t.node === node); }
+
+    // 함정 칸에 멈춘 말이 걸린다(누가 설치했든). 물러나며 상대를 잡았으면 true
+    springTrap(key, node) {
+        const t = this.trapAt(node);
+        if (!t) return false;
+        this.traps = this.traps.filter(x => x !== t); // 한 번 걸리면 사라진다
+        this.trapHit = { key, strong: t.strong };
+        this.showTrapBanner(this.trapHit);
+        const p = this.players[key], group = this.tokensAt(key, node);
+        if (!t.strong) return this.executeMove(key, group[0], -2, true).captured; // 또 함정이면 거기서 이어진다
+        group.forEach(i => { p.tokens[i] = YUT_WAIT; });
+        if (p.shieldNode === node) p.shieldNode = null;
+        return false;
+    }
+
+    // 함정을 놓을 수 있는 칸: 출발점·도깨비 칸·다른 함정·말이 있는 칸을 뺀다
+    trapSpots() {
+        const taken = new Set([...this.nodes, ...this.traps.map(t => t.node), ...this.order.flatMap(k => this.players[k].tokens)]);
+        return Array.from({ length: 24 }, (_, i) => i + 1).filter(n => !taken.has(n));
+    }
+
+    // ─── 도깨비 주머니 카드 ─────────────────────────────────────
+    // node에 선 key의 묶음에 카드 효과를 낸다. 화면은 건드리지 않는다.
+    applyCard(card, key, node, choice = null) {
+        const p = this.players[key];
+        const first = this.tokensAt(key, node)[0];
+        let captured = false, finished = false;
+        if (card === 'again') this.canThrow = true;
+        else if ((card === 'fwd2' || card === 'back1') && first != null) {
+            ({ captured, finished } = this.executeMove(key, first, card === 'fwd2' ? 2 : -1, true));
+            if (captured) this.canThrow = true;
+        } else if (card === 'swap' && choice != null && this.swapTargets(key, node).includes(choice)) {
+            const opp = this.order.find(k => k !== key && this.players[k].shieldNode !== choice && this.players[k].tokens.includes(choice));
+            const mine = this.tokensAt(key, node), theirs = this.tokensAt(opp, choice);
+            mine.forEach(i => { p.tokens[i] = choice; });
+            theirs.forEach(i => { this.players[opp].tokens[i] = node; });
+            if (p.shieldNode === node) p.shieldNode = choice;
+        } else if (card === 'shield' && first != null) p.shieldNode = node;
+        else if (card === 'leader') {
+            const t = this.leaderTarget(key);
+            if (t) {
+                const to = this.prevNode(t.node).pos;
+                this.tokensAt(t.key, t.node).forEach(i => { this.players[t.key].tokens[i] = to; });
+                this.springTrap(t.key, to);
+            }
+        } else if ((card === 'trap' || card === 'trapStrong') && this.trapSpots().includes(choice)) {
+            this.traps = [...this.traps, { node: choice, strong: card === 'trapStrong' }];
+        }
+        return { captured, finished };
+    }
+
+    // 자리 바꾸기 대상: 판 위에 선 다른 사람 말 칸(보호막 칸은 뺀다)
+    swapTargets(key, node) {
+        const out = new Set();
+        for (const k of this.order) {
+            if (k === key) continue;
+            for (const pos of this.players[k].tokens)
+                if (pos !== YUT_WAIT && pos !== YUT_FINISH && pos !== node && pos !== this.players[k].shieldNode) out.add(pos);
+        }
+        return [...out].sort((a, b) => a - b);
+    }
+
+    // 도깨비 장난 대상: 나를 뺀 사람 중 완주에 가장 가까운 말(보호막 제외). 같으면 차례 순서상 먼저
+    leaderTarget(key) {
+        let best = null;
+        for (let k = this.nextPlayer(key); k !== key; k = this.nextPlayer(k)) {
+            const pl = this.players[k];
+            for (const pos of new Set(pl.tokens)) {
+                if (pos === YUT_WAIT || pos === YUT_FINISH || pos === pl.shieldNode) continue;
+                const r = this.remaining(pos);
+                if (!best || r < best.r) best = { key: k, node: pos, r };
+            }
+        }
+        return best && { key: best.key, node: best.node };
     }
 
     checkWin() {
         for (const pk of this.order) {
             if (this.players[pk].done >= 4) {
                 this.isGameOver = true;
+                this.updateStatus(); // 점수판을 4/4로
                 setTimeout(() => {
                     let title, desc;
                     if (this.gameMode === 'ai') {
@@ -467,13 +758,14 @@ class YutGame {
         this.phase = 'throw';
         this.throwResultEl.textContent = '';
         this.current = this.nextPlayer(this.current);
+        this.players[this.current].shieldNode = null; // 보호막은 주인 차례가 다시 오면 끝난다
         this.renderResults();
         this.updateGlow();
         this.draw();
         this.updateStatus();
         this.updateThrowBtn();
         if (this.gameMode === 'ai' && this.current === 'p2' && !this.isGameOver) {
-            setTimeout(() => this.aiTurn(), 700);
+            this.later(() => this.aiTurn(), 700);
         }
     }
 
@@ -484,15 +776,16 @@ class YutGame {
         this.stopGlow();
         this.updateThrowBtn();
         const throwLoop = () => {
+            if (this.canThrow && this.rule === 'dokkaebi') { this.aiFlick(throwLoop); return; }
             if (this.canThrow) {
                 const r = this.rollYut();
                 this.results.push(r);
                 this.canThrow = (r.name === '윷' || r.name === '모');
                 this.throwResultEl.textContent = r.name + ' (' + r.v + ')';
                 this.renderResults();
-                setTimeout(throwLoop, 600);
+                this.later(throwLoop, 600);
             } else {
-                setTimeout(() => this.aiMove(), 500);
+                this.later(() => this.aiMove(), 500);
             }
         };
         throwLoop();
@@ -512,7 +805,85 @@ class YutGame {
         this.renderResults();
         this.draw();
         if (this.checkWin()) { this.busy = false; return; }
-        setTimeout(() => this.aiMove(), 650);
+        if (r.dokkaebi) { this.openPouch(r.dest); return; } // finishCard가 aiMove를 이어 간다
+        this.later(() => this.aiMove(), 650);
+    }
+
+    // 도깨비 윷 AI: 노릴 구역을 정해 조준 오차와 손떨림을 붙여 튕기고, 결과를 쌓은 뒤 next를 부른다
+    aiFlick(next) {
+        const w = this.aiAim(this.aiFlickTarget());
+        const r = YutFlick.simulate(w.vx, w.vy).result;
+        const done = () => {
+            if (r) { this.results.push(r); this.canThrow = r.name === '윷' || r.name === '모'; }
+            else this.canThrow = false;
+            this.throwResultEl.textContent = r ? (this.en ? this.engName(r.name) : r.name) + ' (' + r.v + ')' : (this.en ? 'Out! Off the mat' : '낙! 멍석 밖으로 나갔어요');
+            this.renderResults(); this.updateStatus();
+            this.later(next, 600);
+        };
+        if (!this.mat) { done(); return; }
+        this.mat.open({ interactive: false });
+        this.updateStatus();
+        // 재생이 끊기면(새 판) end가 null이다: 결과를 버린다
+        this.mat.play(w.vx, w.vy).then((end) => { if (end) this.later(() => { this.mat.close(); done(); }, 800); });
+    }
+
+    // 쉬움: 도·개·걸 중 무작위. 보통: 개·걸 중 더 좋은 수가 나오는 쪽.
+    // 어려움: 개·걸·윷·모마다 (적중률 × 그 결과로 둘 수 있는 최선 수가 판을 얼마나 낫게 하나)
+    aiFlickTarget() {
+        if (this.difficulty === 'easy') return ['도', '개', '걸'][Math.floor(Math.random() * 3)];
+        const bestFor = (name, evalFn) => {
+            const res = YutFlick.RESULTS[name];
+            let best = -Infinity;
+            this.players.p2.tokens.forEach((pos, i) => {
+                if (pos === YUT_FINISH) return;
+                const t = this.travel(pos, res.v);
+                if (t.legal !== false) best = Math.max(best, evalFn({ res, i, pos, dest: t.pos }) - this.trapCost(t.pos));
+            });
+            return best;
+        };
+        if (this.difficulty !== 'hard') {
+            const ev = m => this.aiEvalNormal('p1', m);
+            return bestFor('개', ev) >= bestFor('걸', ev) ? '개' : '걸';
+        }
+        // 점수가 음수일 수 있어 지금 판 대비 나아지는 양에 적중률을 곱한다
+        const base = this.aiEvalHard('p2', 'p1', { i: -1, pos: YUT_WAIT, dest: YUT_FINISH });
+        let pick = '개', top = -Infinity;
+        for (const name of ['도', '개', '걸', '윷', '모']) {
+            const s = AI_HIT.hard[name] * (bestFor(name, m => this.aiEvalHard('p2', 'p1', m)) - base);
+            if (s > top) { top = s; pick = name; }
+        }
+        return pick;
+    }
+
+    // 그 구역 가운데에 흔들림 없이 멈추는 튕기기(구역마다 한 번 계산) + 난이도별 조준 오차 + 손떨림
+    aiAim(name) {
+        const F = YutFlick;
+        this._aim = this._aim || {};
+        if (!this._aim[name]) {
+            const t = F.aimPoint(name);
+            const dx = t.x - F.START.x, dy = t.y - F.START.y, d = Math.hypot(dx, dy);
+            let lo = F.VMIN, hi = F.VMAX;
+            for (let k = 0; k < 40; k++) {
+                const s = (lo + hi) / 2, r = F.simulate(dx / d * s, dy / d * s);
+                if (Math.hypot(r.x - F.START.x, r.y - F.START.y) < d) lo = s; else hi = s;
+            }
+            this._aim[name] = { ang: Math.atan2(dx, -dy), speed: lo };
+        }
+        const { ang, speed } = this._aim[name];
+        const [ea, ep] = { easy: [0.12, 0.15], normal: [0.06, 0.08], hard: [0.03, 0.04] }[this.difficulty] || [0.06, 0.08];
+        const a = ang + yutGauss() * ea;
+        const s = Math.min(F.VMAX, Math.max(F.VMIN, speed * (1 + yutGauss() * ep)));
+        return F.wobble(Math.sin(a) * s, -Math.cos(a) * s, Math.random(), Math.random());
+    }
+
+    // 자리 바꾸기: 완주까지 남은 칸이 가장 많이 줄어드는 대상. 줄지 않으면 안 바꾼다
+    aiSwapChoice(key, node) {
+        let pick = null, gain = 0;
+        for (const t of this.swapTargets(key, node)) {
+            const d = this.remaining(node) - this.remaining(t);
+            if (d > gain) { gain = d; pick = t; }
+        }
+        return pick;
     }
 
     // 쉬움: 둘 수 있는 수 중 무작위. 보통: 완주·잡기·전진만 보는 한 수 탐욕.
@@ -535,8 +906,22 @@ class YutGame {
         if (this.difficulty === 'easy') return legal[Math.floor(Math.random() * legal.length)];
         const evalMove = this.difficulty === 'hard' ? m => this.aiEvalHard(me, opp, m) : m => this.aiEvalNormal(opp, m);
         let best = null, bestScore = -Infinity;
-        for (const m of legal) { const s = evalMove(m); if (s > bestScore) { bestScore = s; best = m; } }
+        for (const m of legal) { const s = evalMove(m) - this.trapCost(m.dest); if (s > bestScore) { bestScore = s; best = m; } }
         return best;
+    }
+
+    // 그 칸의 함정에 걸리면 잃는 칸 수
+    trapCost(dest) {
+        const t = this.trapAt(dest);
+        return t ? (t.strong ? 20 - this.remaining(dest) : 2) : 0;
+    }
+
+    // 함정 놓을 칸: 상대가 다음에 멈출 만하고 나는 덜 멈출, 완주에 가까운 칸. 쉬움은 아무 데나
+    aiTrapChoice(key, spots) {
+        if (this.difficulty === 'easy') return spots[Math.floor(Math.random() * spots.length)];
+        const opp = this.order.find(k => k !== key);
+        const worth = n => (this.hitChance(this.players[opp].tokens, n) - this.hitChance(this.players[key].tokens, n)) * (20 - this.remaining(n));
+        return spots.reduce((a, b) => (worth(b) > worth(a) ? b : a));
     }
 
     aiEvalNormal(opp, { pos, dest }) {
@@ -621,6 +1006,8 @@ class YutGame {
             this.current = next;
             this.results = []; this.canThrow = true; this.phase = 'throw';
             this.selectedToken = null; this.destOptions = []; this.busy = false;
+            this.players[next].shieldNode = null; // 차례가 왔으니 보호막이 끝난다(endTurn과 같다)
+            this.clearDokkaebi();
         }
         const c = YUT_COLORS[key];
         this.throwResultEl.textContent = this.en ? `${c.en} left — their mal are removed` : `${c.ko}이 나가서 말을 뺐습니다`;
@@ -628,12 +1015,17 @@ class YutGame {
     }
 
     // 온라인: 방이 정한 참가자·첫 차례로 새 판을 차린다. 로비 상태처럼 자리 목록이 없으면 2명.
-    setupOnline({ seats, turn } = {}) {
+    setupOnline({ seats, turn, rule, nodes } = {}) {
+        this.gameNo = (this.gameNo || 0) + 1;
+        this.rule = rule === 'dokkaebi' ? 'dokkaebi' : 'basic';
+        this.nodes = nodes ? [...nodes] : [];
+        this.traps = []; this.trapHit = null;
         for (const k of YUT_KEYS) this.players[k] = yutFreshPlayer();
         this.order = seats && seats.length ? seats.map(s => YUT_KEY_OF[s]) : ['p1', 'p2'];
         this.current = YUT_KEY_OF[turn] && this.order.includes(YUT_KEY_OF[turn]) ? YUT_KEY_OF[turn] : this.order[0];
         this.results = []; this.canThrow = true; this.phase = 'throw';
         this.selectedToken = null; this.destOptions = []; this.isGameOver = false; this.busy = false;
+        this.clearDokkaebi();
         this.throwResultEl.textContent = '';
         this.updateGlow(); this.draw(); this.updateStatus(); this.updateThrowBtn();
     }
@@ -647,8 +1039,13 @@ class YutGame {
     updateThrowBtn() {
         const aiTurn = this.gameMode === 'ai' && this.current === 'p2';
         const locked = this.gameMode === 'online' && this.inputLocked;
-        this.throwBtn.disabled = !this.canThrow || this.isGameOver || this.busy || aiTurn || locked;
+        const dk = this.view === 'mat' || this.pouch != null || this.phase === 'selectSpot';
+        this.throwBtn.disabled = !this.canThrow || this.isGameOver || this.busy || aiTurn || locked || dk;
         this.throwBtn.style.opacity = this.throwBtn.disabled ? '0.5' : '1';
+        this.peekBtn?.classList.toggle('hidden', !(this.view === 'mat' && this.mat?.interactive));
+        const flick = this.rule === 'dokkaebi';
+        this.throwBtn.querySelector('.yut-throw-basic')?.classList.toggle('hidden', flick);
+        this.throwBtn.querySelector('.yut-throw-dk')?.classList.toggle('hidden', !flick);
     }
 
     updateStatus() {
@@ -661,18 +1058,28 @@ class YutGame {
         }
         this.statusEl.style.color = this.isGameOver ? '' : YUT_COLORS[this.current].text;
         if (this.isGameOver) return;
-        if (this.busy) { this.statusEl.textContent = (this.en?'AI is playing…':'AI 진행 중…'); return; }
+        if (this.busy) {
+            this.statusEl.textContent = this.pouch != null ? (this.en ? 'Opening the goblin pouch…' : '도깨비 주머니를 여는 중…')
+                : this.view === 'mat' ? (this.en ? 'Flicking…' : '튕기는 중…')
+                : (this.en ? 'AI is playing…' : 'AI 진행 중…');
+            return;
+        }
+        if (this.phase === 'selectSpot') {
+            this.statusEl.textContent = this.pickCard === 'swap' ? (this.en ? 'Pick a mal to swap places with' : '자리를 바꿀 상대 말을 고르세요')
+                : (this.en ? 'Pick a space for the trap' : '함정을 놓을 칸을 고르세요');
+            return;
+        }
         const who = this.playerName(this.current);
         if (this.phase === 'selectDest') this.statusEl.textContent = (this.en ? 'Pick a highlighted cell' : '이동할 칸(표시)을 누르세요');
         else if (this.phase === 'selectToken') this.statusEl.textContent = who + (this.en ? ': pick a glowing mal' : ' 차례 — 움직일 말 선택');
-        else if (this.canThrow) this.statusEl.textContent = who + (this.en?': throw the yut' : ' 차례 — 윷을 던지세요');
+        else if (this.canThrow) this.statusEl.textContent = who + (this.rule === 'dokkaebi' ? (this.en ? ': flick onto the mat' : ' 차례 — 멍석에 튕기세요') : (this.en ? ': throw the yut' : ' 차례 — 윷을 던지세요'));
         else this.statusEl.textContent = who + (this.en?"'s turn" : ' 차례');
     }
 
     // ─── 반짝임 애니메이션 ───────────────────────────────────
     updateGlow() {
         const human = !(this.gameMode === 'ai' && this.current === 'p2');
-        if (human && !this.isGameOver && (this.phase === 'selectToken' || this.phase === 'selectDest')) this.startGlow();
+        if (human && !this.isGameOver && ['selectToken', 'selectDest', 'selectSpot'].includes(this.phase)) this.startGlow();
         else this.stopGlow();
     }
     startGlow() {
@@ -688,6 +1095,7 @@ class YutGame {
     draw() {
         const ctx = this.ctx;
         if (!ctx) return;
+        if (this.view === 'mat' && this.mat) { this.mat.draw(); return; }
         ctx.clearRect(0,0,this.W,this.H);
         ctx.fillStyle = '#0f172a'; ctx.fillRect(0,0,this.W,this.H);
 
@@ -701,25 +1109,42 @@ class YutGame {
             if (this.coords[id] === undefined) continue;
             const {x,y} = this.nodePos(id);
             const big = this.bigNodes.includes(id);
+            const dk = this.rule === 'dokkaebi' && this.nodes.includes(id); // 도깨비 칸: 보라 + 작은 뿔
             const r = big ? this.W*0.045 : this.W*0.03;
             ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2);
-            ctx.fillStyle = big ? '#deae6c' : 'rgba(222,174,108,0.6)';
+            ctx.fillStyle = dk ? '#8b5cf6' : big ? '#deae6c' : 'rgba(222,174,108,0.6)';
             ctx.fill();
-            ctx.strokeStyle = 'rgba(90,60,30,0.7)'; ctx.lineWidth = 2; ctx.stroke();
+            ctx.strokeStyle = dk ? '#ddd6fe' : 'rgba(90,60,30,0.7)'; ctx.lineWidth = 2; ctx.stroke();
+            if (dk) {
+                ctx.fillStyle = '#ddd6fe';
+                for (const s of [-1, 1]) {
+                    ctx.beginPath(); ctx.moveTo(x + s*r*0.2, y - r*0.85); ctx.lineTo(x + s*r*0.75, y - r*1.55); ctx.lineTo(x + s*r*0.7, y - r*0.7); ctx.closePath(); ctx.fill();
+                }
+            }
+        }
+        // 함정: 색만으로 구분하지 않게 글자도 쓴다(약한 것 −2, 강한 것 ✕)
+        for (const { node, strong } of this.traps) {
+            const { x, y } = this.nodePos(node);
+            ctx.beginPath(); ctx.arc(x, y, this.W * 0.036, 0, Math.PI * 2);
+            ctx.fillStyle = strong ? '#b91c1c' : '#f59e0b'; ctx.fill();
+            ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.setLineDash([3, 2]); ctx.stroke(); ctx.setLineDash([]);
+            ctx.fillStyle = strong ? '#fff' : '#1c1410'; ctx.font = `bold ${Math.floor(this.W * 0.036)}px 'Pretendard Variable', sans-serif`;
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(strong ? '✕' : '−2', x, y); ctx.textBaseline = 'alphabetic';
         }
         const s0 = this.nodePos(0);
         ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.font = `${Math.floor(this.W*0.03)}px 'Pretendard Variable', sans-serif`;
         ctx.textAlign='center'; ctx.fillText(this.en?'START':'출발', s0.x, s0.y - this.W*0.06);
 
-        // 말
+        // 말(한 칸에 여러 사람이면 사람마다 비켜서 그린다)
         const byNode = {};
         for (const pk of this.order) this.players[pk].tokens.forEach((pos) => {
             if (pos === YUT_WAIT || pos === YUT_FINISH) return;
-            (byNode[pos] = byNode[pos] || []).push(pk);
+            const here = (byNode[pos] = byNode[pos] || []);
+            if (!here.includes(pk)) here.push(pk);
         });
-        Object.keys(byNode).forEach(node => {
-            const pk = byNode[node][0];
-            const {x,y} = this.nodePos(+node);
+        Object.keys(byNode).forEach(node => byNode[node].forEach(pk => {
+            const c = this.nodePos(+node), o = this.stackOffset(+node, pk);
+            const x = c.x + o.dx, y = c.y + o.dy;
             const col = YUT_COLORS[pk].fill;
             const r = this.W*0.032;
             ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2);
@@ -732,7 +1157,11 @@ class YutGame {
                 ctx.fillStyle = '#fff'; ctx.font = `bold ${Math.floor(this.W*0.035)}px 'Pretendard Variable', sans-serif`;
                 ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(cnt, x, y); ctx.textBaseline='alphabetic';
             }
-        });
+            if (this.players[pk].shieldNode === +node) { // 도깨비 감투
+                ctx.beginPath(); ctx.arc(x, y, r * 1.35, 0, Math.PI * 2);
+                ctx.strokeStyle = '#c4b5fd'; ctx.lineWidth = 2.5; ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]);
+            }
+        }));
 
         // 대기 말
         for (const pk of this.order) {
@@ -756,6 +1185,16 @@ class YutGame {
                 const xy = this.tokenScreenPos(i);
                 ctx.beginPath(); ctx.arc(xy.x, xy.y, rr, 0, Math.PI*2);
                 ctx.strokeStyle = `rgba(250,204,21,${a})`; ctx.lineWidth = 3; ctx.stroke();
+            }
+        }
+
+        // 자리 바꾸기 대상
+        if (human && !this.isGameOver && this.phase === 'selectSpot') {
+            const a = 0.35 + 0.5 * this.glow;
+            for (const n of this.spotOptions) {
+                const p = this.nodePos(n);
+                ctx.beginPath(); ctx.arc(p.x, p.y, this.W * 0.055, 0, Math.PI * 2);
+                ctx.strokeStyle = `rgba(196,181,253,${a})`; ctx.lineWidth = 3; ctx.stroke();
             }
         }
 

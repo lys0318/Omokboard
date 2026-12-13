@@ -2,6 +2,8 @@
 // 좌석 이름은 기존 2인 방의 black/white를 살리고 뒤에 두 자리를 덧붙였다.
 // 엔진 키 p1~p4(빨강·파랑·초록·노랑)에 순서대로 대응한다.
 
+import * as Dk from '../yut-dokkaebi.mjs';
+
 export const GAME_ID = 'yut';
 export const SEATS = ['black', 'white', 'green', 'yellow'];
 export const MIN_PLAYERS = 2;
@@ -30,16 +32,18 @@ export function nextActive(players, seat) {
 
 export const lobbyState = (rule) => ({ rule: rule === 'dokkaebi' ? 'dokkaebi' : 'basic' });
 
-// 판 시작·재대결 상태. rand: [0,1)을 주는 함수(도깨비 칸 배치에 쓴다).
+// 판 시작·재대결 상태. 도깨비 윷이면 도깨비 칸(5~6개)을 판마다 새로 뽑는다. rand: [0,1)을 주는 함수.
 export function gameState(rule, seats, rand) {
-  return { ...lobbyState(rule), seats: [...seats] };
+  const s = { ...lobbyState(rule), seats: [...seats] };
+  if (s.rule === 'dokkaebi') s.nodes = Dk.placeDokkaebi(rand);
+  return s;
 }
 
 // 빠진 자리를 판 상태에서 뺀다. 차례가 그 사람에게서 넘어갔으면 던져 둔 결과도 지운다.
 export function dropSeat(state, seat, turnChanged) {
   if (!state) return null;
   const next = { ...state, seats: (state.seats ?? []).filter((s) => s !== seat) };
-  if (turnChanged) Object.assign(next, { results: [], canThrow: true, phase: 'throw' });
+  if (turnChanged) Object.assign(next, { results: [], canThrow: true, phase: 'throw', pouch: null });
   return next;
 }
 

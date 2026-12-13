@@ -59,6 +59,8 @@ export class RoomDO {
     if (msg.type === 'secret' || msg.type === 'guess') return this.onBaseball(ws, msg);
     // 윷놀이(2~4명) 방 전용: 방장의 시작
     if (msg.type === 'start' && ws.deserializeAttachment()?.yut) return YutRoom.start(this, ws);
+    if (msg.type === 'flick' && ws.deserializeAttachment()?.yut) return YutRoom.flick(this, ws, msg);
+    if (msg.type === 'draw' && ws.deserializeAttachment()?.yut) return YutRoom.draw(this, ws, msg);
     if (msg.type === 'leave') return this.onLeave(ws);
     if (msg.type === 'rematch') return this.onRematch(ws);
   }
