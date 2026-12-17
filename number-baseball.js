@@ -157,7 +157,7 @@ class BaseballGame {
     canInput() {
         if (this.phase === 'setup') {
             if (this.mode === 'ai') return !this.mySecret;
-            if (this.mode === 'online') return !this.mySecret && !this.pendingSecret;
+            if (this.mode === 'online') return !this.inputLocked && !this.mySecret && !this.pendingSecret;
             return false;
         }
         if (this.phase !== 'playing' && this.phase !== 'final') return false;
@@ -278,6 +278,7 @@ class BaseballGame {
         this.currentTurn = state.turn;
         this.turn = this.side(state.turn);
         if (state.secret) this.mySecret = state.secret;
+        if (state.phase === 'setup' && !state.ready?.[this.myColor]) this.pendingSecret = null;
         if (!this.mySecret && this.pendingSecret && state.ready && state.ready[this.myColor]) this.mySecret = this.pendingSecret;
         if (state.reveal) this.oppSecret = state.reveal[this.myColor === 'black' ? 'white' : 'black'];
         if (state.phase === 'over') this.finish(state.result === 'draw' ? 'draw' : this.side(state.result));

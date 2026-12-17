@@ -29,6 +29,12 @@
       game.updateStatus();
     },
 
+    restoreResult(game) {
+      game.bigWinner = game.bigWinnerOf(game.boardWinner);
+      if (game.bigWinner) game.handleWin(game.bigWinner, { remote: true });
+      else game.handleDraw({ remote: true });
+    },
+
     applyMove(game, move) {
       const player = game.current;
       game.play(move.sb, move.c, player, { remote: true });

@@ -402,6 +402,14 @@ h1 {
     pointer-events: none;
 }
 
+#room-panel.connection-notice {
+    z-index: 200;
+}
+
+#room-panel.connection-notice :is(#room-code-row, #room-count, #room-players, #room-start-btn, #room-wait-host) {
+    display: none !important;
+}
+
 .modal {
     background: var(--surface);
     padding: 2.75rem 2.5rem;

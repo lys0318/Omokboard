@@ -41,6 +41,7 @@
       game.players[k] = { tokens: p ? p.tokens.slice() : [YUT_WAIT, YUT_WAIT, YUT_WAIT, YUT_WAIT], done: p ? p.done : 0, shieldNode: p?.shieldNode ?? null };
     }
     // 재생 중인 멍석·카드 선택은 새 상태로 덮는다(상태가 이미 그 뒤를 담고 있다)
+    game.gameNo++;
     game.clearDokkaebi();
     game.rule = state.rule === 'dokkaebi' ? 'dokkaebi' : 'basic';
     game.nodes = (state.nodes || []).slice();
@@ -50,6 +51,11 @@
     game.order = state.seats && state.seats.length ? state.seats.map((s) => YUT_KEY_OF[s]) : ['p1', 'p2'];
     game.results = (state.results || []).map((r) => ({ ...r }));
     game.canThrow = state.canThrow;
+    const last = game.results.at(-1);
+    const bonus = game.canThrow && (last?.name === '윷' || last?.name === '모');
+    game.throwResultEl.textContent = last
+      ? (game.en ? game.engName(last.name) : last.name) + ' (' + last.v + ')' + (bonus ? (game.en ? ' — throw again!' : ' — 한 번 더!') : '')
+      : '';
     game.phase = state.phase;
     // state.turn은 multiplayer.js가 서버 turn(좌석 이름)으로 덮어써서 넘긴다.
     game.current = YUT_KEY_OF[state.turn] || game.order[0];

@@ -22,6 +22,12 @@
       game.updateStatus();
     },
 
+    restoreResult(game) {
+      game.winLine = game.getWinLine(game.board, game.turnColor);
+      if (game.winLine) game.handleWin(game.turnColor, null, { remote: true });
+      else game.handleDraw(null, { remote: true });
+    },
+
     applyMove(game, move) {
       const player = game.turnColor;
       game.place(move.cell, player, { remote: true });

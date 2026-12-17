@@ -326,6 +326,8 @@ class YutGame {
         this.updateGlow();
         this.updateStatus();
         this.updateThrowBtn();
+        // 말을 고르기 전에도 던진 결과를 저장해 재접속 때 다시 던지지 않는다.
+        if (opts?.emit) this.emitOnlineState();
     }
 
     engName(n){ return ({'도':'Do','개':'Gae','걸':'Geol','윷':'Yut','모':'Mo','빽도':'Backdo'})[n]; }

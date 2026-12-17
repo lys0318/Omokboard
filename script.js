@@ -219,7 +219,14 @@ class OmokGame {
 
     // ─── 타이머 ───────────────────────────────────────────────
 
-    startTimer() {
+    stopTimer() {
+        clearInterval(this.timerInterval);
+        this.timerInterval = null;
+        this.timerDisplayElement.classList.remove('urgent');
+    }
+
+    startTimer(deadline) {
+        if (this.isGameOver) return;
         // AI 차례엔 타이머 없음
         if (this.gameMode === 'ai' && this.currentTurn === 'white') {
             this.timerDisplayElement.textContent = '-';
@@ -228,11 +235,11 @@ class OmokGame {
         }
 
         clearInterval(this.timerInterval);
-        this.timeLeft = 30;
+        this.timeLeft = deadline ? Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) : 30;
         this.updateTimerDisplay();
 
         this.timerInterval = setInterval(() => {
-            this.timeLeft--;
+            this.timeLeft = Math.max(0, this.timeLeft - 1);
             this.updateTimerDisplay();
 
             if (this.timeLeft <= 0) {

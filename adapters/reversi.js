@@ -23,6 +23,14 @@
       game.draw();
     },
 
+    isFinished(game) {
+      return !game.getValidMoves('black').length && !game.getValidMoves('white').length;
+    },
+
+    restoreResult(game) {
+      game.handleGameOver();
+    },
+
     applyMove(game, move) {
       game.placeStone(move.row, move.col, { remote: true });
     },

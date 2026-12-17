@@ -10,19 +10,32 @@
     serverChecks: ['turn'], // 체스는 이동한 칸에 상대 기물이 있어도 합법(캡처)이라 칸 점유 검증이 안 맞는다
 
     serialize(game) {
-      return { fen: game.chess.fen() };
+      return { fen: game.chess.fen(), history: game.chess.history() };
     },
 
     // 서버가 준 상태로 판을 다시 그린다. 승패 판정 없이 DOM만 맞춘다.
     restore(game, state) {
       if (!state) return;
-      game.chess.load(state.fen);
+      // FEN만으로는 동일 포지션 3회 반복을 복원할 수 없다.
+      game.chess.reset();
+      if (Array.isArray(state.history)) {
+        for (const move of state.history) if (!game.chess.move(move)) break;
+      }
+      if (game.chess.fen() !== state.fen) game.chess.load(state.fen);
       game.lastMove = null;
       game.selected = null;
       game.legalMoves = [];
       game.renderBoard();
       game.updateStatus();
       game.updatePlayerHighlight();
+    },
+
+    isFinished(game) {
+      return game.chess.game_over();
+    },
+
+    restoreResult(game) {
+      game.handleGameOver();
     },
 
     applyMove(game, move) {

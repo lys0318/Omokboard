@@ -2,6 +2,7 @@ import * as BB from './baseball.mjs';
 import * as TJ from './ttakji.mjs';
 import * as YUT from './yut.mjs';
 import * as YutRoom from './yut-room.js';
+import { omokResult } from './omok.mjs';
 
 export const GRACE_MS = 120_000; // 재접속 유예 2분
 export const ROOM_TTL_MS = 1_800_000; // 방 유지 30분
@@ -9,6 +10,11 @@ const TURN_TIME_MS = 30_000; // 턴 제한 시간 (로컬/AI 모드와 동일)
 // 시간 초과 시 "턴만 넘기기"가 게임 규칙과 맞는 게임만 켠다.
 // 체스처럼 매 턴 반드시 기물을 움직여야 하는 게임은 턴만 건너뛰면 규칙이 깨진다.
 const TURN_TIMER_GAMES = new Set(['omok']);
+
+// 자동 시간 초과는 실제 플레이가 아니므로 방 수명을 연장하지 않는다.
+export function activity(now = Date.now()) {
+  return { lastActivityAt: now, roomExpiresAt: now + ROOM_TTL_MS };
+}
 
 export class RoomDO {
   constructor(ctx, env) {
@@ -53,6 +59,7 @@ export class RoomDO {
     } catch {
       return;
     }
+    if (!msg || typeof msg !== 'object') return;
     if (msg.type === 'move') return this.onMove(ws, msg);
     if (msg.type === 'throw') return this.onThrow(ws, msg);
     if (msg.type === 'hit') return this.onHit(ws, msg);
@@ -75,7 +82,7 @@ export class RoomDO {
     const reject = (reason) =>
       this.send(ws, { type: 'rejected', reason, state: room.get('state'), seq, turn });
 
-    // 경량 검증: seq -> 턴 -> 칸 점유. 게임 규칙 자체는 검증하지 않는다.
+    if (!color || room.get('status') !== 'playing' || room.get('gameId') === BB.GAME_ID) return reject('NOT_PLAYING');
     if (msg.seq !== seq + 1) return reject('SEQ_MISMATCH');
     if (color !== turn) return reject('NOT_YOUR_TURN');
     if (msg.move?.cell && occupied.has(msg.move.cell)) return reject('CELL_TAKEN');
@@ -90,7 +97,10 @@ export class RoomDO {
     // 대부분의 게임은 매 수마다 턴이 자동으로 넘어가지만, 리버시처럼 "둘 곳이 없으면
     // 패스"가 있는 게임은 다음 턴이 자동 반전이 아닐 수 있다. 어댑터가 move.nextTurn을
     // 명시하면 그 값을 신뢰하고, 없으면(오목 등 기존 게임) 자동 반전으로 계산한다.
-    const nextTurn = msg.move?.nextTurn ?? (turn === 'black' ? 'white' : 'black');
+    // 오목은 서버가 판정한다. 나머지 게임은 기존 엔진이 수와 함께 보낸 종료 여부를 보존한다.
+    const result = room.get('gameId') === 'omok' ? omokResult(msg.move, turn)
+      : msg.move?.finished === true ? { by: color, row: msg.move.row ?? null, col: msg.move.col ?? null } : null;
+    const nextTurn = result ? turn : msg.move?.nextTurn ?? (turn === 'black' ? 'white' : 'black');
     const nextSeq = seq + 1;
 
     await this.ctx.storage.put({
@@ -98,11 +108,12 @@ export class RoomDO {
       turn: nextTurn,
       occupied: [...occupied],
       state: msg.move?.state ?? room.get('state'),
-      turnDeadline: TURN_TIMER_GAMES.has(room.get('gameId')) ? Date.now() + TURN_TIME_MS : null,
-      lastActivityAt: Date.now(),
+      status: result ? 'finished' : 'playing', result, pending: null,
+      turnDeadline: !result && TURN_TIMER_GAMES.has(room.get('gameId')) ? Date.now() + TURN_TIME_MS : null,
+      ...activity(),
     });
 
-    this.broadcast({ type: 'move', move: msg.move, seq: nextSeq, turn: nextTurn });
+    this.broadcast({ type: 'move', move: msg.move, seq: nextSeq, turn: nextTurn, result });
     await this.rescheduleAlarm();
   }
 
@@ -112,13 +123,14 @@ export class RoomDO {
   // 던지기 자체는 턴을 넘기지 않는다(윷/모면 또 던지고, 이동까지 끝나야 턴 종료).
   async onThrow(ws, msg) {
     const { color } = ws.deserializeAttachment() ?? {};
-    const room = await this.ctx.storage.get(['turn', 'seq', 'state']);
+    const room = await this.ctx.storage.get(['turn', 'seq', 'state', 'status', 'gameId']);
     const seq = room.get('seq') ?? 0;
     const turn = room.get('turn');
 
     const reject = (reason) =>
       this.send(ws, { type: 'rejected', reason, state: room.get('state'), seq, turn });
 
+    if (!color || room.get('status') !== 'playing' || room.get('gameId') !== YUT.GAME_ID) return reject('NOT_PLAYING');
     if (msg.seq !== seq + 1) return reject('SEQ_MISMATCH');
     if (color !== turn) return reject('NOT_YOUR_TURN');
 
@@ -127,9 +139,9 @@ export class RoomDO {
     const sticks = [...rnd].map((n) => n % 2 === 0);
 
     const nextSeq = seq + 1;
-    await this.ctx.storage.put({ seq: nextSeq, lastActivityAt: Date.now() });
-
-    this.broadcast({ type: 'throw', sticks, seq: nextSeq, turn });
+    const pending = { type: 'throw', sticks, seq: nextSeq, turn };
+    await this.ctx.storage.put({ seq: nextSeq, pending, ...activity() });
+    this.broadcast(pending);
     await this.rescheduleAlarm();
   }
 
@@ -137,22 +149,23 @@ export class RoomDO {
   // 뒤집혔는지는 양쪽 브라우저가 같은 식으로 계산하고, 친 쪽이 move로 다음 차례를 보낸다.
   async onHit(ws, msg) {
     const { color } = ws.deserializeAttachment() ?? {};
-    const room = await this.ctx.storage.get(['turn', 'seq', 'state']);
+    const room = await this.ctx.storage.get(['turn', 'seq', 'state', 'status', 'gameId']);
     const seq = room.get('seq') ?? 0;
     const turn = room.get('turn');
 
     const reject = (reason) =>
       this.send(ws, { type: 'rejected', reason, state: room.get('state'), seq, turn });
 
+    if (!color || room.get('status') !== 'playing' || room.get('gameId') !== TJ.GAME_ID) return reject('NOT_PLAYING');
     if (msg.seq !== seq + 1) return reject('SEQ_MISMATCH');
     if (color !== turn) return reject('NOT_YOUR_TURN');
     if (!TJ.isValidShot(msg.x, msg.y, msg.power)) return reject('BAD_SHOT');
 
     const roll = crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
     const nextSeq = seq + 1;
-    await this.ctx.storage.put({ seq: nextSeq, lastActivityAt: Date.now() });
-
-    this.broadcast({ type: 'hit', by: color, x: msg.x, y: msg.y, power: msg.power, roll, seq: nextSeq, turn });
+    const pending = { type: 'hit', by: color, x: msg.x, y: msg.y, power: msg.power, roll, seq: nextSeq, turn };
+    await this.ctx.storage.put({ seq: nextSeq, pending, ...activity() });
+    this.broadcast(pending);
     await this.rescheduleAlarm();
   }
 
@@ -176,7 +189,7 @@ export class RoomDO {
         if (r.error) return reject(r.error);
         const nextTurn = r.turn ?? turn;
         await this.ctx.storage.put({
-          state: r.state, secrets: { ...secrets, [color]: msg.secret }, turn: nextTurn, lastActivityAt: Date.now(),
+          state: r.state, secrets: { ...secrets, [color]: msg.secret }, turn: nextTurn, ...activity(),
         });
         return { msg: { type: 'bb_ready', color, state: r.state, turn: nextTurn, seq } };
       }
@@ -187,10 +200,12 @@ export class RoomDO {
       if (r.error) return reject(r.error);
       const nextSeq = seq + 1;
       const nextTurn = r.turn ?? turn;
-      await this.ctx.storage.put({ state: r.state, seq: nextSeq, turn: nextTurn, lastActivityAt: Date.now() });
+      const result = r.state.phase === 'over' ? { winner: r.state.result } : null;
+      await this.ctx.storage.put({ state: r.state, seq: nextSeq, turn: nextTurn, ...activity(),
+        status: result ? 'finished' : 'playing', result });
       const last = r.state.history[r.state.history.length - 1];
       const reveal = r.state.phase === 'over' ? { secrets } : {};
-      return { msg: { type: 'bb_guess', ...last, state: r.state, turn: nextTurn, seq: nextSeq, ...reveal } };
+      return { msg: { type: 'bb_guess', ...last, state: r.state, turn: nextTurn, seq: nextSeq, result, ...reveal } };
     });
     if (!out) return;
     if (out.self) this.send(ws, out.msg);
@@ -215,6 +230,7 @@ export class RoomDO {
     await this.ctx.storage.put({
       players,
       status: 'waiting',
+      result: null, turnRemaining: null, pending: null,
       turn: 'black',
       seq: 0,
       occupied: [],
@@ -224,7 +240,7 @@ export class RoomDO {
       rematchReady: {},
       graceDeadline: null,
       turnDeadline: null,
-      lastActivityAt: Date.now(),
+      ...activity(),
     });
     await this.rescheduleAlarm();
 
@@ -244,7 +260,8 @@ export class RoomDO {
     if (!color) return;
 
     const started = await this.ctx.blockConcurrencyWhile(async () => {
-      const room = await this.ctx.storage.get(['rematchReady', 'players', 'gameId', 'state', 'first']);
+      const room = await this.ctx.storage.get(['rematchReady', 'players', 'gameId', 'state', 'first', 'status', 'result']);
+      if (room.get('status') !== 'playing' && !room.get('result')) return false;
       const players = room.get('players');
       const ready = { ...(room.get('rematchReady') ?? {}), [color]: true };
       const bothReady = !!(players?.black && players?.white && ready.black && ready.white);
@@ -258,8 +275,12 @@ export class RoomDO {
         const prevFirst = bb ? prev?.first : (room.get('first') ?? 'black');
         const first = (bb || tj) && prevFirst === 'black' ? 'white' : 'black';
         const state = bb ? BB.initialState(prev?.digits, first) : tj ? TJ.initialState() : null;
+        // 이미 신청한 사람이 끊겼다면 새 판도 그 사람이 돌아올 때까지 멈춘다.
+        const status = players.black.connected && players.white.connected ? 'playing' : 'paused';
+        const graceDeadline = status === 'paused' ? Date.now() + GRACE_MS : null;
         await this.ctx.storage.put({
-          status: 'playing',
+          status, graceDeadline,
+          result: null, turnRemaining: null, pending: null,
           turn: first,
           first,
           seq: 0,
@@ -267,15 +288,17 @@ export class RoomDO {
           state,
           secrets: {},
           rematchReady: {},
-          turnDeadline: TURN_TIMER_GAMES.has(room.get('gameId')) ? Date.now() + TURN_TIME_MS : null,
-          lastActivityAt: Date.now(),
+          turnDeadline: status === 'playing' && TURN_TIMER_GAMES.has(room.get('gameId')) ? Date.now() + TURN_TIME_MS : null,
+          ...activity(),
         });
-        return { turn: first, state: state ?? undefined };
+        return { turn: first, state: state ?? undefined, status, endsAt: graceDeadline };
       }
-      await this.ctx.storage.put({ rematchReady: ready });
+      await this.ctx.storage.put({ rematchReady: ready, ...activity() });
       return null;
     });
 
+    if (started === false) return;
+    await this.rescheduleAlarm();
     if (started) {
       this.broadcast({ type: 'rematch_start', ...started });
       return;
@@ -327,6 +350,7 @@ export class RoomDO {
     // 방 만료
     if (now >= (r.get('roomExpiresAt') ?? 0)) {
       this.broadcast({ type: 'status', status: 'finished', reason: 'ROOM_EXPIRED' });
+      for (const ws of this.ctx.getWebSockets()) ws.close(1000, 'ROOM_EXPIRED');
       await this.ctx.storage.deleteAll();
       return;
     }
@@ -339,7 +363,6 @@ export class RoomDO {
         turn: nextTurn,
         seq: nextSeq,
         turnDeadline: now + TURN_TIME_MS,
-        lastActivityAt: now,
       });
       this.broadcast({ type: 'timeout', seq: nextSeq, turn: nextTurn });
     }
@@ -359,12 +382,19 @@ export class RoomDO {
       if (att && att.color === color) return;
     }
 
-    const players = await this.ctx.storage.get('players');
+    const room = await this.ctx.storage.get(['players', 'status', 'graceDeadline', 'turnDeadline', 'turnRemaining']);
+    const players = room.get('players');
     if (!players?.[color]) return;
     players[color].connected = false;
-
-    const graceDeadline = Date.now() + GRACE_MS;
-    await this.ctx.storage.put({ players, status: 'paused', graceDeadline });
+    if (room.get('status') === 'finished' || room.get('status') === 'waiting') {
+      await this.ctx.storage.put({ players });
+      return;
+    }
+    const now = Date.now();
+    const graceDeadline = room.get('graceDeadline') ?? now + GRACE_MS;
+    const turnRemaining = room.get('turnDeadline') == null ? room.get('turnRemaining') ?? null
+      : Math.max(0, room.get('turnDeadline') - now);
+    await this.ctx.storage.put({ players, status: 'paused', graceDeadline, turnDeadline: null, turnRemaining });
     await this.rescheduleAlarm();
 
     this.broadcast({ type: 'opponent', event: 'left' });
@@ -388,7 +418,8 @@ export class RoomDO {
     // 거의 동시에 접속할 때 get→put 사이에 서로 끼어들어 상대의 좌석 배정을
     // 덮어쓸 수 있다(부하 테스트로 실제 재현됨) — blockConcurrencyWhile로 묶는다.
     const result = await this.ctx.blockConcurrencyWhile(async () => {
-      const room = await this.ctx.storage.get(['status', 'turn', 'seq', 'state', 'players', 'gameId', 'secrets']);
+      const room = await this.ctx.storage.get(['status', 'turn', 'seq', 'state', 'players', 'gameId', 'secrets',
+        'result', 'pending', 'rematchReady', 'graceDeadline', 'turnDeadline', 'turnRemaining']);
       const players = room.get('players');
       let color = null;
 
@@ -406,18 +437,23 @@ export class RoomDO {
       const seatToken = players[color]?.token ?? crypto.randomUUID();
       players[color] = { token: seatToken, connected: true };
 
-      const status = players.black && players.white ? 'playing' : 'waiting';
       const wasPaused = room.get('status') === 'paused';
+      const bothConnected = players.black?.connected && players.white?.connected;
+      const status = room.get('status') === 'finished' ? 'finished'
+        : bothConnected ? 'playing'
+        : wasPaused && players.black && players.white ? 'paused' : 'waiting';
+      const graceDeadline = status === 'paused' ? room.get('graceDeadline') : null;
+      const turnDeadline = status === 'playing' && TURN_TIMER_GAMES.has(room.get('gameId'))
+        ? room.get('turnDeadline') ?? Date.now() + (room.get('turnRemaining') ?? TURN_TIME_MS) : null;
       await this.ctx.storage.put({
-        players,
-        status,
-        graceDeadline: null, // 돌아왔으니 유예 해제
-        turnDeadline: status === 'playing' && TURN_TIMER_GAMES.has(room.get('gameId')) ? Date.now() + TURN_TIME_MS : null,
-        roomExpiresAt: Date.now() + ROOM_TTL_MS,
-        lastActivityAt: Date.now(),
+        players, status, graceDeadline, turnDeadline,
+        turnRemaining: status === 'paused' ? room.get('turnRemaining') ?? null : null,
+        ...activity(),
       });
       return {
         color, seatToken, status, wasPaused,
+        endsAt: graceDeadline, turnDeadline, pending: room.get('pending'), result: room.get('result'), rematchReady: room.get('rematchReady'),
+        reveal: room.get('gameId') === BB.GAME_ID && room.get('state')?.phase === 'over' ? room.get('secrets') : undefined,
         state: room.get('state'), seq: room.get('seq'), turn: room.get('turn'),
         secret: (room.get('secrets') ?? {})[color], // 숫자야구: 재접속한 사람에게 자기 숫자만
       };
@@ -440,13 +476,19 @@ export class RoomDO {
     ws.serializeAttachment({ color });
 
     await this.rescheduleAlarm();
-    if (wasPaused) this.broadcast({ type: 'opponent', event: 'reconnected' });
+    if (wasPaused && status === 'playing') {
+      for (const other of this.ctx.getWebSockets()) {
+        if (other !== ws) this.send(other, { type: 'opponent', event: 'reconnected' });
+      }
+    }
 
     this.send(ws, {
       type: 'joined',
       color,
       token: seatToken,
       status,
+      result: result.result, pending: result.pending, rematchReady: result.rematchReady, reveal: result.reveal,
+      endsAt: result.endsAt, turnDeadline: result.turnDeadline,
       state,
       seq,
       turn, // 턴은 서버가 권위를 갖는다 (state.turn은 착수 시점 값이라 밀림)
@@ -458,7 +500,8 @@ export class RoomDO {
     if (status === 'playing') {
       for (const other of this.ctx.getWebSockets()) {
         if (other === ws) continue;
-        this.send(other, { type: 'status', status: 'playing' });
+        this.send(other, { type: 'status', status: 'playing', turnDeadline: result.turnDeadline,
+          ...(wasPaused && result.pending && { pending: result.pending, state, turn, seq }) });
       }
     }
   }
@@ -499,8 +542,7 @@ export class RoomDO {
       players: gameId === YUT.GAME_ID ? YUT.emptyPlayers(token) : { black: { token, connected: false }, white: null },
       // 윷놀이: 방장이 고른 규칙(기본/도깨비). 판 시작·재대결 상태를 만들 때 쓴다.
       ...(gameId === YUT.GAME_ID && { rule: YUT.lobbyState(initialState?.rule).rule }),
-      lastActivityAt: Date.now(),
-      roomExpiresAt: Date.now() + ROOM_TTL_MS,
+      ...activity(),
       graceDeadline: null,
       turnDeadline: null,
       rematchReady: {},

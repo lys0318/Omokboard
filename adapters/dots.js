@@ -34,6 +34,14 @@
       game.draw();
     },
 
+    isFinished(game) {
+      return game.isBoardFull();
+    },
+
+    restoreResult(game) {
+      game.handleGameOver();
+    },
+
     applyMove(game, move) {
       game.placeLine(move.line, { remote: true });
     },

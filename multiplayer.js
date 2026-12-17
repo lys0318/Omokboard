@@ -19,6 +19,7 @@
       const session = {
         gameId, game, adapter, ui, initialState,
         code: null, color: null, seq: 0,
+        status: 'waiting', ready: {},
         ws: null, attempt: 0, closedByUs: false, graceUntil: 0,
       };
 
@@ -27,31 +28,40 @@
         session.code = joinCode.toUpperCase();
         connect(session);
       } else {
-        createRoom(session);
+        createRoom(session).catch(() => ui.onError('CREATE_FAILED'));
       }
 
       // 대국 종료 후 명시적 액션. 끊김 재접속과는 별개 경로다.
       session.leave = () => {
         session.closedByUs = true; // close 핸들러가 재접속을 시도하지 않도록
+        clearTimeout(session.retry);
+        clearInterval(session.countdown);
         try { session.ws.send(JSON.stringify({ type: 'leave' })); } catch { /* 이미 끊김 */ }
         try { session.ws.close(); } catch { /* no-op */ }
       };
       session.rematch = () => {
+        if (session.status !== 'finished' || session.ws.readyState !== WebSocket.OPEN) return;
+        session.ready[session.color] = true;
         try { session.ws.send(JSON.stringify({ type: 'rematch' })); } catch { /* no-op */ }
       };
       // 윷놀이처럼 난수가 필요한 게임: 서버가 윷가락을 뽑아 양쪽에 뿌려준다.
       // 클라이언트가 직접 뽑으면 조작할 수 있어서 서버에 요청만 보낸다.
-      session.throwDice = () => {
-        session.seq += 1;
-        try { session.ws.send(JSON.stringify({ type: 'throw', seq: session.seq })); } catch { /* no-op */ }
-      };
+      session.throwDice = () => session.send('throw', {}, true);
       // 서버가 판정하는 게임 전용 메시지(숫자야구의 secret/guess). withSeq면 차례를 쓰는 행동이라 seq를 올린다.
       session.send = (type, payload, withSeq) => {
+        if (session.ws?.readyState !== WebSocket.OPEN ||
+            session.status !== (type === 'start' ? 'waiting' : 'playing')) return;
         if (withSeq) session.seq += 1;
         const msg = withSeq ? { type, seq: session.seq, ...payload } : { type, ...payload };
         try { session.ws.send(JSON.stringify(msg)); } catch { /* no-op */ }
       };
 
+      // 일부 게임은 연출이 끝난 뒤에 결과 창을 연다. 그 시점에도 재대결 표시를 복구한다.
+      const onGameOver = game.onGameOver;
+      game.onGameOver = () => {
+        onGameOver?.();
+        showReady(session);
+      };
       return session;
     },
   };
@@ -65,6 +75,8 @@
     const data = await res.json();
     session.code = data.code;
     store.setItem(tokenKey(data.code), data.token);
+    // 초대한 쪽도 같은 탭에서 새로고침하면 입장 경로를 다시 탄다.
+    history.replaceState(history.state, '', shareUrl(data.code));
     session.ui.onCode(data.code, shareUrl(data.code));
     connect(session);
   }
@@ -74,25 +86,22 @@
   }
 
   function connect(session) {
+    if (session.closedByUs) return;
     const token = store.getItem(tokenKey(session.code)) || '';
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
     const url = `${proto}://${location.host}/api/room/${session.code}${token ? `?token=${token}` : ''}`;
     const ws = new WebSocket(url);
     session.ws = ws;
 
-    ws.addEventListener('open', () => {
-      session.attempt = 0;
-      session.ui.onStatus('connected');
-    });
-
     ws.addEventListener('message', (e) => handle(session, JSON.parse(e.data)));
 
     ws.addEventListener('close', (e) => {
-      if (session.closedByUs) return;
+      if (session.closedByUs || session.ws !== ws) return;
       // 서버가 "더 새 연결로 교체됨"이라 알려준 경우엔 재접속하면 안 된다.
       // 재접속하면 서로 밀어내는 무한 루프가 된다.
       if (e && e.reason === 'REPLACED') {
         session.closedByUs = true;
+        setStatus(session, 'finished');
         session.ui.onError('REPLACED');
         return;
       }
@@ -102,13 +111,59 @@
 
   function scheduleReconnect(session) {
     if (!session.graceUntil) session.graceUntil = Date.now() + GRACE_MS;
-    if (Date.now() > session.graceUntil) {
-      return session.ui.onStatus('finished', { reason: 'DISCONNECTED' });
+    if (Date.now() >= session.graceUntil) {
+      return setStatus(session, 'finished', { reason: 'DISCONNECTED' });
     }
     const wait = BACKOFF[Math.min(session.attempt, BACKOFF.length - 1)];
     session.attempt++;
-    session.ui.onStatus('reconnecting', { wait });
-    setTimeout(() => connect(session), wait);
+    setStatus(session, 'reconnecting', { endsAt: session.graceUntil });
+    session.retry = setTimeout(() => {
+      if (Date.now() >= session.graceUntil) return setStatus(session, 'finished', { reason: 'DISCONNECTED' });
+      connect(session);
+    }, Math.min(wait, session.graceUntil - Date.now()));
+  }
+
+  function showReady(session) {
+    const prefix = session.gameId === 'ultimate' ? 'uttt-' : '';
+    const btn = document.getElementById(prefix + 'online-rematch-btn');
+    btn.disabled = !!session.ready[session.color];
+    if (btn.disabled) {
+      document.getElementById(prefix + 'online-endgame-status').textContent = window.i18n.t('online.rematchWaitingSelf');
+    } else if (Object.values(session.ready).some(Boolean)) session.ui.onRematchWait();
+  }
+
+  function setStatus(session, status, info = {}) {
+    session.status = status;
+    clearInterval(session.countdown);
+    clearTimeout(session.hidePanel);
+    const panel = document.getElementById('room-panel');
+    const label = document.getElementById('room-status');
+    const hasResult = status === 'finished' && info.result;
+    panel.classList.toggle('connection-notice', status !== 'playing' && status !== 'waiting' && !hasResult);
+    if (status !== 'playing') session.game.stopTimer?.();
+    if (hasResult) {
+      panel.classList.add('hidden');
+    } else {
+      session.ui.onStatus(status, info);
+      if (status === 'playing') {
+        session.hidePanel = setTimeout(() => panel.classList.add('hidden'), 700);
+        session.game.startTimer?.(info.turnDeadline);
+      } else {
+        panel.classList.remove('hidden');
+        if (status === 'finished' && info.reason) label.textContent = window.i18n.t('online.' + info.reason);
+        if (info.endsAt) {
+          const message = label.textContent;
+          const tick = () => {
+            const left = Math.max(0, Math.ceil((info.endsAt - Date.now()) / 1000));
+            label.textContent = message + ' (' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') + ')';
+            if (!left) clearInterval(session.countdown);
+          };
+          session.countdown = setInterval(tick, 1000);
+          tick();
+        }
+      }
+    }
+    updateInput(session);
   }
 
   function handle(session, msg) {
@@ -116,27 +171,41 @@
 
     switch (msg.type) {
       case 'joined':
+        // 끊긴 사이 새 판이 시작되면 이전 결과 창과 입력 상태를 버린다.
+        if (session.color && !msg.result) {
+          game.resetGame();
+          ui.onRematchStart();
+        }
+        session.attempt = 0;
+        session.ready = msg.rematchReady ?? {};
         session.color = msg.color;
         session.seq = msg.seq;
         session.graceUntil = 0;
         if (msg.token) store.setItem(tokenKey(session.code), msg.token);
         // state.turn은 착수 시점(턴 전환 전) 값이라 한 수 밀린다. 서버 turn으로 덮어쓴다.
         // secret: 숫자야구에서 재접속한 사람에게만 오는 자기 숫자 (다른 게임은 없음)
-        if (msg.state) adapter.restore(game, { ...msg.state, turn: msg.turn || msg.state.turn, secret: msg.secret });
+        ui.onColor(msg.color);
+        if (msg.state) adapter.restore(game, { ...msg.state, turn: msg.turn || msg.state.turn, secret: msg.secret, reveal: msg.reveal });
+        else if (session.gameId === 'omok') {
+          game.currentTurn = msg.turn;
+          game.updateUI();
+        }
         bindLocalMoves(session);
         ui.onCode(session.code, shareUrl(session.code));
-        ui.onColor(msg.color);
         // 2~4명 방(윷놀이): 참가자 목록과 방장. 판 상태에는 서버가 seats를 따로 넣어 둔다.
         if (msg.seats) ui.onLobby?.(msg.seats, msg.host);
-        ui.onStatus(msg.status, { color: msg.color });
-        // startTimer는 턴제 카운트다운이 있는 게임(오목 등)만 구현한다 — 없는 게임은 조용히 스킵.
-        if (msg.status === 'playing') game.startTimer?.();
-        updateInput(session);
+        setStatus(session, msg.status, msg);
+        if (msg.status === 'playing' && msg.pending) handle(session, msg.pending);
+        if (msg.result) {
+          adapter.restoreResult?.(game, msg.result);
+          showReady(session);
+        }
         break;
 
       case 'move':
         session.seq = msg.seq;
-        game.startTimer?.(); // 서버가 턴을 넘겼으니 30초 카운트다운을 새로 시작(지원하는 게임만)
+        if (msg.result) setStatus(session, 'finished', msg);
+        else game.startTimer?.();
         // 내가 둔 수가 되돌아온 경우엔 이미 화면에 반영돼 있다.
         if (msg.move && msg.move.by !== session.color) {
           // applyMove가 즉시 끝나는 게임(대부분)은 undefined를 반환해도
@@ -174,12 +243,13 @@
         // 서버가 권위. 받은 상태로 되돌린다.
         session.seq = msg.seq;
         if (msg.state) adapter.restore(game, { ...msg.state, turn: msg.turn || msg.state.turn });
+        else {
+          game.resetGame();
+          if (session.gameId === 'omok') { game.currentTurn = msg.turn; game.updateUI(); }
+        }
+        if (session.status !== 'playing') game.stopTimer?.();
         updateInput(session);
-        ui.onError(msg.reason);
-        break;
-
-      case 'opponent':
-        ui.onStatus(msg.event === 'left' ? 'opponent_left' : 'opponent_back');
+        if (msg.reason !== 'NOT_PLAYING') ui.onError(msg.reason);
         break;
 
       case 'status':
@@ -187,13 +257,17 @@
         // 지난 판이 화면에 남아있지 않도록 여기서 로컬 보드도 함께 비운다.
         if (msg.reason === 'OPPONENT_LEFT_ROOM') {
           session.seq = 0;
+          session.ready = {};
           game.resetGame();
         }
-        ui.onStatus(msg.status, msg);
-        // 정원이 차서 playing으로 바뀐 순간(상대가 막 들어온 쪽)에도 카운트다운 시작
-        // (startTimer는 오목 등 카운트다운이 있는 게임만 구현 — 없는 게임은 스킵)
-        if (msg.status === 'playing') game.startTimer?.();
-        updateInput(session);
+        if (msg.reason === 'ROOM_EXPIRED') session.closedByUs = true;
+        // 윷·딱지 연출 도중 끊기면 마지막 확정 판에서 동일한 서버 난수로 이어 간다.
+        if (msg.status === 'playing' && msg.state) {
+          session.seq = msg.seq;
+          adapter.restore(game, { ...msg.state, turn: msg.turn });
+        }
+        setStatus(session, msg.status, msg);
+        if (msg.status === 'playing' && msg.pending) handle(session, msg.pending);
         break;
 
       // ─── 2~4명 방(윷놀이) 전용 ───
@@ -206,39 +280,43 @@
         session.seq = 0;
         game.resetGame();
         adapter.restore(game, { ...msg.state, turn: msg.turn });
-        ui.onStatus('playing');
-        updateInput(session);
+        setStatus(session, 'playing');
         break;
 
       case 'removed':
         // 판 중에 한 사람이 빠졌다(나가기·유예 만료). 남은 사람끼리 계속한다.
         if (msg.seq != null) session.seq = msg.seq;
+        delete session.ready[msg.seat];
         adapter.onRemoved?.(game, msg.seat, msg.turn);
         updateInput(session);
         break;
 
       case 'rematch_wait':
         // 이 메시지는 항상 "상대방"이 요청했다는 뜻이다(내 요청은 나에게 되돌아오지 않는다).
-        ui.onRematchWait();
+        session.ready[msg.color] = true;
+        showReady(session);
         break;
 
       case 'rematch_start':
         session.seq = 0;
+        session.ready = {};
         game.resetGame();
         // 숫자야구처럼 서버가 새 판 상태(자릿수·선공)를 정해 주는 게임
         if (msg.state) adapter.restore(game, { ...msg.state, turn: msg.turn });
         ui.onRematchStart();
-        updateInput(session);
+        setStatus(session, msg.status ?? 'playing', msg);
         break;
 
       case 'error':
         session.closedByUs = true;
+        setStatus(session, 'finished');
         ui.onError(msg.code);
         break;
 
       default:
         // 서버가 판정하는 게임 전용 메시지(숫자야구 bb_ready/bb_guess)는 어댑터가 처리한다.
         if (!adapter.onMessage) break;
+        if (msg.type === 'bb_guess' && msg.result) setStatus(session, 'finished', msg);
         if (msg.seq != null) session.seq = msg.seq;
         adapter.onMessage(game, msg, session.color);
         updateInput(session);
@@ -246,15 +324,18 @@
   }
 
   function updateInput(session) {
-    const myTurn = session.game.currentTurn === session.color;
+    const choosingSecret = session.gameId === 'number-baseball' && session.game.phase === 'setup';
+    const myTurn = session.status === 'playing' && (choosingSecret || session.game.currentTurn === session.color);
     session.adapter.setInputEnabled(session.game, myTurn);
   }
 
   function bindLocalMoves(session) {
     session.adapter.onLocalMove(session.game, (move) => {
       move.by = session.color;
-      session.seq += 1;
-      session.ws.send(JSON.stringify({ type: 'move', move, seq: session.seq }));
+      // 주머니 열기처럼 move 직후 다음 요청을 보내는 게임도 순서를 유지한다.
+      move.finished = !!(session.game.isGameOver || session.game.phase === 'over' ||
+        session.adapter.isFinished?.(session.game, move));
+      session.send('move', { move }, true);
       // 여기서 updateInput을 부르면 안 된다. 이 훅은 placeStone이 턴을 넘기기 "전"에
       // 실행되므로 잠금 계산이 한 수 밀린다. 서버가 move를 되돌려줄 때 갱신한다.
       session.adapter.setInputEnabled(session.game, false);

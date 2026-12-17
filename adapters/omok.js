@@ -32,6 +32,12 @@
       game.updateUI();
     },
 
+    restoreResult(game, result) {
+      if (result.winner === 'draw') return game.handleDraw();
+      const cells = game.checkWin(result.row, result.col);
+      if (cells) game.handleWin(cells);
+    },
+
     applyMove(game, move) {
       game.placeStone(move.row, move.col, { remote: true });
     },

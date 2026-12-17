@@ -99,7 +99,7 @@ describe('숫자야구 온라인 (서버 판정)', () => {
   });
 
   it('선공이 맞히면 후공에게 마지막 기회, 후공이 못 맞히면 선공 승리 + 양쪽 숫자 공개', async () => {
-    const { a, b } = await start();
+    const { a, b, code } = await start();
     a.send({ type: 'guess', seq: 1, guess: '456' });
     const hit = await a.next(); await b.next();
     expect(hit).toMatchObject({ strikes: 3, turn: 'white' });
@@ -110,6 +110,8 @@ describe('숫자야구 온라인 (서버 판정)', () => {
     const end = await b.next(); await a.next();
     expect(end.state).toMatchObject({ phase: 'over', result: 'black' });
     expect(end.secrets).toEqual({ black: '123', white: '456' });
+    const back = await connect(code, b.joined.token);
+    expect(back.joined).toMatchObject({ status: 'finished', reveal: end.secrets, result: { winner: 'black' } });
   });
 
   it('둘 다 같은 횟수에 맞히면 무승부', async () => {

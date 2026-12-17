@@ -310,7 +310,7 @@ class TtakjiGame {
         }
         // 온라인: 친 쪽이 확정 상태와 다음 차례를 보낸다 (받는 쪽도 같은 계산을 이미 끝냈다)
         if (this.mode === 'online' && by === this.myColor) {
-            this.hooks.afterMove?.({ nextTurn: this.currentTurn, state: { counts: { ...this.counts }, k: this.k } });
+            this.hooks.afterMove?.({ nextTurn: this.currentTurn, state: { counts: { ...this.counts }, k: this.k, stats: this.stats } });
         }
         this.resolveIdle();
         if (this.phase === 'over') this.finish();
@@ -362,6 +362,7 @@ class TtakjiGame {
         this.timers = [];
         this.anim = null;
         this.counts = { black: state.counts.black, white: state.counts.white };
+        if (state.stats) this.stats = structuredClone(state.stats);
         this.k = state.k;
         this.currentTurn = state.turn;
         this.resolveIdle();

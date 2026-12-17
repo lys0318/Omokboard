@@ -280,3 +280,23 @@ describe('윷놀이 4인 방: 재대결', () => {
     expect(m.state.seats).toEqual(['black', 'white']);
   });
 });
+
+describe('윷놀이 연결 복구', () => {
+  it('던지고 말을 고르기 전에도 같은 결과를 보존하고 끊긴 동안은 새로 던지지 않는다', async () => {
+    const { code, people: [a, b] } = await playing(2);
+    a.send({ type: 'throw', seq: 1 });
+    const pending = await a.next();
+    await b.next();
+    b.ws.close();
+    expect(await until(a, 'status')).toMatchObject({ status: 'paused' });
+    a.send({ type: 'throw', seq: 2 });
+    expect(await a.next()).toMatchObject({ type: 'rejected', reason: 'NOT_PLAYING', seq: 1 });
+    const back = await connect(code, b.first.token);
+    expect(back.first).toMatchObject({ status: 'playing', pending });
+    expect(await until(a, 'status')).toMatchObject({ status: 'playing', pending });
+    a.send({ type: 'move', seq: 2, move: { nextTurn: 'black', state: { phase: 'selectToken' } } });
+    await until(a, 'move');
+    const again = await connect(code, a.first.token);
+    expect(again.first).toMatchObject({ state: { phase: 'selectToken' }, pending: null });
+  });
+});

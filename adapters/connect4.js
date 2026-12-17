@@ -22,6 +22,17 @@
       game.draw();
     },
 
+    isFinished(game, move) {
+      return game.checkWin(move.row, move.col) || game.checkDraw();
+    },
+
+    restoreResult(game, result) {
+      game.winLine = game.checkWin(result.row, result.col);
+      game.draw();
+      if (game.winLine) game.handleWin();
+      else game.handleDraw();
+    },
+
     applyMove(game, move) {
       game.placePiece(move.row, move.col, { remote: true });
     },

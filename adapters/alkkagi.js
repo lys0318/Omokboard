@@ -41,6 +41,10 @@
       game.draw();
     },
 
+    restoreResult(game) {
+      game.checkWin();
+    },
+
     // 다른 게임과 달리 한 수 반영이 즉시 끝나지 않고 물리 재생(수 초)이 필요하다.
     // multiplayer.js는 applyMove가 끝난 뒤 곧바로 입력 잠금을 다시 계산하므로,
     // Promise를 반환해 재생이 실제로 정지할 때까지 그 계산을 미루게 한다

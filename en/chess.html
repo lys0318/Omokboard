@@ -704,7 +704,7 @@
     <script src="/chess-ai.js?v=1"></script>
     <script src="/chess.js?v=5"></script>
     <script src="/adapters/chess.js?v=1"></script>
-    <script src="/multiplayer.js?v=5"></script>
+    <script src="/multiplayer.js?v=7"></script>
     <script>
     // 온라인 대전 진입점. 기존 AI·2인 모드는 건드리지 않는다.
     (function () {
@@ -747,7 +747,6 @@
           if (status === 'playing') {
             countEl.textContent = '2 / 2';
             statusEl.textContent = t('online.starting');
-            setTimeout(() => panel.classList.add('hidden'), 700);
             return;
           }
           if (status === 'waiting') {

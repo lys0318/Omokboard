@@ -51,6 +51,19 @@ describe('딱지치기 온라인 (서버는 난수만)', () => {
     expect(toB).toEqual(toA);
   });
 
+  it('타격 연출 도중 재접속하면 같은 난수로 이어 가고 확정 후에는 재생하지 않는다', async () => {
+    const { code, a, b } = await setup();
+    a.send({ type: 'hit', seq: 1, x: 120, y: 100, power: 0.5 });
+    const pending = await a.next();
+    const back = await connect(code, b.joined.token);
+    expect(back.joined.pending).toEqual(pending);
+    await a.next(); // status:playing
+    a.send({ type: 'move', seq: 2, move: { nextTurn: 'white', state: { counts: { black: 5, white: 5 }, k: 1 } } });
+    expect(await a.next()).toMatchObject({ type: 'move', seq: 2 });
+    const again = await connect(code, b.joined.token);
+    expect(again.joined.pending).toBeNull();
+  });
+
   it('차례가 아니거나 값이 범위 밖이면 거부한다', async () => {
     const { a, b } = await setup();
     b.send({ type: 'hit', seq: 1, x: 200, y: 200, power: 0.5 });

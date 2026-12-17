@@ -53,6 +53,27 @@ describe('알람 단일 슬롯', () => {
     });
   });
 
+  it('만료된 방의 소켓에 종료를 알리고 닫는다', async () => {
+    const res = await SELF.fetch('https://example.com/api/room', {
+      method: 'POST', body: JSON.stringify({ gameId: 'omok' }),
+    });
+    const { code, token } = await res.json();
+    const { webSocket: ws } = await SELF.fetch('https://example.com/api/room/' + code + '?token=' + token, {
+      headers: { Upgrade: 'websocket' },
+    });
+    const messages = [];
+    ws.addEventListener('message', e => { messages.push(JSON.parse(e.data)); });
+    const closed = new Promise(resolve => ws.addEventListener('close', resolve));
+    ws.accept();
+    await runInDurableObject(env.ROOM.get(env.ROOM.idFromName(code)), async (room, state) => {
+      await state.storage.put('roomExpiresAt', Date.now() - 1);
+      await room.alarm();
+      expect(await state.storage.get('initialized')).toBeUndefined();
+    });
+    expect((await closed).reason).toBe('ROOM_EXPIRED');
+    expect(messages.at(-1)).toMatchObject({ status: 'finished', reason: 'ROOM_EXPIRED' });
+  });
+
   it('생성 후 아무도 입장하지 않은 방도 만료 알람이 걸린다', async () => {
     const res = await SELF.fetch('https://example.com/api/room', {
       method: 'POST',

@@ -721,7 +721,7 @@
     <script src="yut.js?v=13"></script>
     <script type="module">import * as F from '/yut-dokkaebi.mjs?v=2'; window.YutFlick = F;</script>
     <script src="/adapters/yut.js?v=4"></script>
-    <script src="/multiplayer.js?v=6"></script>
+    <script src="/multiplayer.js?v=7"></script>
     <script>
     // 온라인 대전 진입점(2~4명). 같은 기기·AI 모드는 건드리지 않는다.
     (function () {
@@ -770,7 +770,6 @@
         onStatus(status, info) {
           if (status === "playing") {
             statusEl.textContent = t("online.starting");
-            setTimeout(() => panel.classList.add("hidden"), 700);
             return;
           }
           if (status === "waiting") {
