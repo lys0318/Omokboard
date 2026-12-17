@@ -3,10 +3,10 @@ import { describe, it, expect } from 'vitest';
 import * as Dk from '../yut-dokkaebi.mjs';
 
 async function connect(code, token) {
-  const qs = token ? `?token=${token}` : '';
-  const res = await SELF.fetch(`https://example.com/api/room/${code}${qs}`, { headers: { Upgrade: 'websocket' } });
+  const res = await SELF.fetch(`https://example.com/api/room/${code}`, { headers: { Upgrade: 'websocket', Origin: 'https://example.com' } });
   const ws = res.webSocket;
   ws.accept();
+  ws.send(JSON.stringify({ type: 'join', token }));
   const queue = [], waiters = [];
   ws.addEventListener('message', (e) => {
     const msg = JSON.parse(e.data);
@@ -97,8 +97,23 @@ describe('도깨비 윷 방: 튕기기·주머니', () => {
     expect(await a.next()).toMatchObject({ type: 'rejected', reason: 'NOT_DOKKAEBI' });
   });
 
+  it('주머니에 도착하기 전에는 카드를 뽑지 못한다', async () => {
+    const { a } = await started();
+    a.send({ type: 'draw', seq: 1 });
+    expect(await a.next()).toMatchObject({ type: 'rejected', reason: 'BAD_PHASE' });
+  });
+
+  async function atPouch() {
+    const game = await started();
+    await runInDurableObject(env.ROOM.get(env.ROOM.idFromName(game.code)), async (_, st) => {
+      const state = await st.storage.get('state');
+      await st.storage.put('state', { ...state, pouch: state.nodes[0], phase: 'pouch' });
+    });
+    return game;
+  }
+
   it('draw는 CARDS의 id 하나를 보낸다', async () => {
-    const { a, b } = await started();
+    const { a, b } = await atPouch();
     a.send({ type: 'draw', seq: 1 });
     const m = await a.next();
     expect(m).toMatchObject({ type: 'card', seq: 1, turn: 'black' });
@@ -107,7 +122,7 @@ describe('도깨비 윷 방: 튕기기·주머니', () => {
   });
 
   it('판이 움직이지 않고 다시 draw하면(새로고침 등) 같은 카드를 다시 준다', async () => {
-    const { a, b } = await started();
+    const { a, b } = await atPouch();
     const cards = new Set();
     for (let seq = 1; seq <= 6; seq++) {
       a.send({ type: 'draw', seq });
@@ -119,7 +134,7 @@ describe('도깨비 윷 방: 튕기기·주머니', () => {
   });
 
   it('재대결하면 쥐고 있던 카드를 버린다(새 판 seq가 겹쳐도 옛 카드가 나오지 않게)', async () => {
-    const { a, b, code } = await started();
+    const { a, b, code } = await atPouch();
     a.send({ type: 'draw', seq: 1 });
     await a.next(); await b.next();
     a.send({ type: 'rematch' });

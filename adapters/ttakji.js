@@ -1,8 +1,6 @@
 // 딱지치기 어댑터: 서버 프로토콜과 TtakjiGame 사이를 잇는다.
 //
-// 윷놀이와 같은 방식: 난수만 서버가 정한다. 내 차례에 치면 위치·세기를 hit로 보내고,
-// 서버가 난수(roll)를 붙여 양쪽에 돌려주면(onMessage) 두 브라우저가 같은 식으로 결과를 계산한다.
-// 연출이 끝나면 친 쪽이 확정 상태 { counts, k }와 다음 차례를 move로 보낸다.
+// 서버가 난수를 정하면 양쪽에서 연출을 재생한다. 이후 서버가 뒤집힘과 다음 차례를 계산한다.
 // 좌석: 'black' = 빨강(방장, 첫 판 선공), 'white' = 파랑.
 (function () {
   window.OmokboardAdapters = window.OmokboardAdapters || {};

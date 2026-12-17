@@ -14,7 +14,7 @@
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
-      gtag('config', 'G-CSJW29VD6X');
+      gtag('config', 'G-CSJW29VD6X', { page_location: location.origin + location.pathname, page_referrer: document.referrer.split(/[?#]/)[0] });
     </script>
     <title>숫자야구 게임 - 무료 온라인 숫자야구 (3자리·4자리, AI 대결) - 오목보드</title>
     <meta name="description" content="무료 온라인 숫자야구. 컴퓨터가 숨긴 숫자를 맞히는 혼자 하기, 서로 숫자를 숨기고 겨루는 AI 대결과 방 코드 온라인 대전. 3자리·4자리, 설치 없이 바로 플레이.">
@@ -530,10 +530,10 @@
         </div>
     </div>
 
-    <script src="lang.js?v=13"></script>
+    <script src="lang.js?v=14"></script>
     <script src="number-baseball.js?v=2"></script>
     <script src="/adapters/number-baseball.js?v=2"></script>
-    <script src="/multiplayer.js?v=7"></script>
+    <script src="/multiplayer.js?v=8"></script>
     <script>
     // 온라인 대전 진입점. 숫자 정하기·부르기는 서버가 판정한다(adapters/number-baseball.js).
     (function () {

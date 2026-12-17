@@ -171,11 +171,9 @@ function runBaseball(games = 1000) {
   }
 }
 
+import { TtakjiCore as T } from '../ttakji-core.mjs';
 // 딱지치기: 난이도별 실제 성공률(난수까지 굴려서)과 AI끼리 대결. 규칙은 TtakjiGame.settle과 같다.
 function runTtakji(games = 1000, shots = 10000) {
-  const ctx = vm.createContext({ Math });
-  vm.runInContext(strip(read('ttakji.js')) + '\nglobalThis.__T = TtakjiCore;', ctx);
-  const T = ctx.__T;
   const hit = (level, k) => { const s = T.aiShot(level, k); return T.resolve(k, s.x, s.y, s.power, Math.random()); };
   for (const level of ['easy', 'normal', 'hard']) {
     let flips = 0;

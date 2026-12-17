@@ -28,10 +28,11 @@ if (arg === '--golden') {
 }
 
 // AI 적중률: 실제 yut.js의 aiAim(조준 오차 + 손떨림)을 고정 씨앗으로 돌려 잰다
+import * as rules from '../yut-rules.mjs';
 if (arg === '--ai') {
   const rand = mulberry32(7);
-  const ctx = vm.createContext({ Math: Object.assign(Object.create(Math), { random: rand }), console, window: {}, YutFlick: F });
-  const src = readFileSync(new URL('../yut.js', import.meta.url), 'utf8').replace(/window\.yutGame\s*=\s*new YutGame\(\);?/, '');
+  const ctx = vm.createContext({ ...rules, Math: Object.assign(Object.create(Math), { random: rand }), console, window: {}, YutFlick: F });
+  const src = readFileSync(new URL('../yut.js', import.meta.url), 'utf8').replace(/^import .*;$/m, '').replace('export const YUT_COLORS','const YUT_COLORS').replace(/window\.yutGame\s*=\s*new YutGame\(\);?/, '');
   vm.runInContext(`${src}\nglobalThis.__C = YutGame;`, ctx);
   const M = 5000, out = {};
   for (const difficulty of ['easy', 'normal', 'hard']) {

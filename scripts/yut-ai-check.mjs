@@ -1,11 +1,12 @@
+import * as rules from '../yut-rules.mjs';
 // 윷놀이 AI 난이도 검사: 실제 yut.js AI끼리 대국시켜 승률로 난이도 순서를 확인한다.
 // 실행: node scripts/yut-ai-check.mjs [판 수]
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-const src = readFileSync(new URL('../yut.js', import.meta.url), 'utf8')
+const src = readFileSync(new URL('../yut.js', import.meta.url), 'utf8').replace(/^import .*;$/m, '').replace('export const YUT_COLORS','const YUT_COLORS')
   .replace('window.yutGame = new YutGame();', 'globalThis.YutGame = YutGame;'); // DOM 없이 클래스만 꺼낸다
-const ctx = vm.createContext({ Math });
+const ctx = vm.createContext({ ...rules, Math });
 vm.runInContext(src, ctx);
 const { YutGame } = ctx;
 

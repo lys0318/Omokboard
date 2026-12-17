@@ -10,12 +10,12 @@ async function createRoom() {
 }
 
 async function connect(code, token) {
-  const qs = token ? `?token=${token}` : '';
-  const res = await SELF.fetch(`https://example.com/api/room/${code}${qs}`, {
-    headers: { Upgrade: 'websocket' },
+  const res = await SELF.fetch(`https://example.com/api/room/${code}`, {
+    headers: { Upgrade: 'websocket', Origin: 'https://example.com' },
   });
   const ws = res.webSocket;
   ws.accept();
+  ws.send(JSON.stringify({ type: 'join', token }));
   const first = await new Promise((resolve) => {
     ws.addEventListener('message', (e) => resolve(JSON.parse(e.data)), { once: true });
   });
@@ -73,9 +73,12 @@ describe('나가기', () => {
     a.ws.send(JSON.stringify({ type: 'leave' }));
     await left;
 
-    // 나간 색으로는 토큰이 더 이상 유효하지 않다 (자리 자체가 비었으므로 새 seat 배정)
+    // 나간 사람의 토큰으로는 빈자리도 받을 수 없다. 새 입장은 새 토큰을 발급한다.
     const rejoin = await connect(code, token);
-    expect(rejoin.first.color).toBe('black'); // 빈 자리로 새로 배정된 것이지 paused 복귀가 아님
+    expect(rejoin.first).toMatchObject({ type: 'error', code: 'INVALID_TOKEN' });
+    const fresh = await connect(code);
+    expect(fresh.first.color).toBe('black');
+    expect(fresh.first.token).not.toBe(token);
   });
 });
 

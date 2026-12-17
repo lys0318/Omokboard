@@ -2,15 +2,8 @@
 // 0~92% 범위, 같은 입력이면 같은 결과, AI가 범위 밖 값을 내지 않고 난이도별 성공률이 목표 근처인지,
 // 서버 입력 검사와 클라이언트 검사가 같은지.
 // 실행: node scripts/ttakji-check.mjs [시행 수]
-import { readFileSync } from 'node:fs';
-import vm from 'node:vm';
+import { TtakjiCore as Core } from '../ttakji-core.mjs';
 import * as server from '../worker/ttakji.mjs';
-
-const src = readFileSync(new URL('../ttakji.js', import.meta.url), 'utf8')
-  .replace(/window\.\w+\s*=\s*new \w+\(\);?/g, ''); // DOM 없이 판정식·AI만 꺼낸다
-const ctx = vm.createContext({ Math, console });
-vm.runInContext(src + '\nglobalThis.Core = TtakjiCore;', ctx);
-const { Core } = ctx;
 const { BOARD, CENTER, TILE } = Core;
 
 let failed = 0;

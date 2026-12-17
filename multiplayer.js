@@ -33,6 +33,7 @@
 
       // 대국 종료 후 명시적 액션. 끊김 재접속과는 별개 경로다.
       session.leave = () => {
+        if (session.code) store.removeItem(tokenKey(session.code));
         session.closedByUs = true; // close 핸들러가 재접속을 시도하지 않도록
         clearTimeout(session.retry);
         clearInterval(session.countdown);
@@ -68,9 +69,10 @@
 
   async function createRoom(session) {
     const res = await fetch('/api/room', {
-      method: 'POST',
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ gameId: session.gameId, initialState: session.initialState }),
     });
+    if (res.status === 429) return setStatus(session, 'finished', { reason: 'RATE_LIMITED' });
     if (!res.ok) return session.ui.onError('CREATE_FAILED');
     const data = await res.json();
     session.code = data.code;
@@ -87,11 +89,12 @@
 
   function connect(session) {
     if (session.closedByUs) return;
-    const token = store.getItem(tokenKey(session.code)) || '';
+    const token = store.getItem(tokenKey(session.code));
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-    const url = `${proto}://${location.host}/api/room/${session.code}${token ? `?token=${token}` : ''}`;
+    const url = `${proto}://${location.host}/api/room/${session.code}`;
     const ws = new WebSocket(url);
     session.ws = ws;
+    ws.addEventListener('open', () => ws.send(JSON.stringify({ type: 'join', token })));
 
     ws.addEventListener('message', (e) => handle(session, JSON.parse(e.data)));
 
@@ -99,6 +102,10 @@
       if (session.closedByUs || session.ws !== ws) return;
       // 서버가 "더 새 연결로 교체됨"이라 알려준 경우엔 재접속하면 안 된다.
       // 재접속하면 서로 밀어내는 무한 루프가 된다.
+      if (e.code === 1008 && e.reason !== 'REPLACED') {
+        session.closedByUs = true;
+        return setStatus(session, 'finished', { reason: e.reason === 'RATE_LIMITED' ? 'RATE_LIMITED' : 'DISCONNECTED' });
+      }
       if (e && e.reason === 'REPLACED') {
         session.closedByUs = true;
         setStatus(session, 'finished');
@@ -182,7 +189,7 @@
         session.seq = msg.seq;
         session.graceUntil = 0;
         if (msg.token) store.setItem(tokenKey(session.code), msg.token);
-        // state.turn은 착수 시점(턴 전환 전) 값이라 한 수 밀린다. 서버 turn으로 덮어쓴다.
+        // 시간 초과나 퇴장으로 바뀐 차례도 반영한다.
         // secret: 숫자야구에서 재접속한 사람에게만 오는 자기 숫자 (다른 게임은 없음)
         ui.onColor(msg.color);
         if (msg.state) adapter.restore(game, { ...msg.state, turn: msg.turn || msg.state.turn, secret: msg.secret, reveal: msg.reveal });
@@ -207,6 +214,9 @@
         if (msg.result) setStatus(session, 'finished', msg);
         else game.startTimer?.();
         // 내가 둔 수가 되돌아온 경우엔 이미 화면에 반영돼 있다.
+        if (msg.move?.by === session.color && session.gameId === 'alkkagi') {
+          adapter.restore(game, { ...msg.move.state, turn: msg.turn });
+        }
         if (msg.move && msg.move.by !== session.color) {
           // applyMove가 즉시 끝나는 게임(대부분)은 undefined를 반환해도
           // Promise.resolve가 바로 다음 마이크로태스크에 풀어주므로 그대로 동작한다.
@@ -220,8 +230,7 @@
         break;
 
       case 'throw':
-        // 서버가 뽑아준 윷가락. 해석(도·개·걸·윷·모·빽도)과 규칙 처리는
-        // 어댑터가 게임 쪽에 맡긴다 — 서버는 난수만 책임진다.
+        // 던지기 연출 뒤 서버가 같은 결과로 판을 갱신한다.
         session.seq = msg.seq;
         adapter.applyThrow?.(game, msg.sticks, msg.turn === session.color);
         updateInput(session);
@@ -310,6 +319,10 @@
       case 'error':
         session.closedByUs = true;
         setStatus(session, 'finished');
+        if (msg.code === 'INVALID_TOKEN') {
+          store.removeItem(tokenKey(session.code));
+          return setStatus(session, 'finished', { reason: 'INVALID_TOKEN' });
+        }
         ui.onError(msg.code);
         break;
 
@@ -331,11 +344,9 @@
 
   function bindLocalMoves(session) {
     session.adapter.onLocalMove(session.game, (move) => {
-      move.by = session.color;
-      // 주머니 열기처럼 move 직후 다음 요청을 보내는 게임도 순서를 유지한다.
-      move.finished = !!(session.game.isGameOver || session.game.phase === 'over' ||
-        session.adapter.isFinished?.(session.game, move));
-      session.send('move', { move }, true);
+      // 서버는 행동만 받아 판을 재구성한다. 브라우저의 판·차례·결과를 보내지 않는다.
+      const { state, nextTurn, finished, by, ...action } = move;
+      session.send('move', { move: action }, true);
       // 여기서 updateInput을 부르면 안 된다. 이 훅은 placeStone이 턴을 넘기기 "전"에
       // 실행되므로 잠금 계산이 한 수 밀린다. 서버가 move를 되돌려줄 때 갱신한다.
       session.adapter.setInputEnabled(session.game, false);

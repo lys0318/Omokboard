@@ -1,5 +1,4 @@
-// 딱지치기 서버: 입력 검사만 한다(순수 함수). 뒤집힘 판정은 양쪽 브라우저가 같은 식(ttakji.js의
-// TtakjiCore)으로 하고, 서버는 조작할 수 없는 난수만 정해 준다 — 윷놀이에서 윷가락만 던지는 것과 같다.
+// 타격 입력과 초기 판을 검사한다. 판정은 board-moves.mjs가 TtakjiCore로 계산한다.
 // 판 크기는 ttakji.js의 BOARD와 같아야 한다 (scripts/ttakji-check.mjs가 둘을 대조).
 
 export const GAME_ID = 'ttakji';

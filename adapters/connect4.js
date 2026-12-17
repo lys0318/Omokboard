@@ -6,11 +6,6 @@
 
   window.OmokboardAdapters.connect4 = {
     id: 'connect4',
-    serverChecks: ['turn', 'emptyCell'],
-
-    serialize(game) {
-      return { board: game.board, turn: game.turnColor };
-    },
 
     restore(game, state) {
       if (!state) return;
@@ -20,10 +15,6 @@
       game.updateStatus();
       game.updateHighlight();
       game.draw();
-    },
-
-    isFinished(game, move) {
-      return game.checkWin(move.row, move.col) || game.checkDraw();
     },
 
     restoreResult(game, result) {
@@ -41,8 +32,6 @@
       game.hooks.afterMove = (m) => cb({
         row: m.row,
         col: m.col,
-        cell: `${m.row},${m.col}`,
-        state: window.OmokboardAdapters.connect4.serialize(game),
       });
     },
 

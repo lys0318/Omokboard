@@ -5,11 +5,6 @@
 
   window.OmokboardAdapters.omok = {
     id: 'omok',
-    serverChecks: ['turn', 'emptyCell'],
-
-    serialize(game) {
-      return { board: game.board, turn: game.currentTurn };
-    },
 
     // 서버가 준 상태로 판을 다시 그린다. 승패 판정·소리 없이 DOM만 맞춘다.
     restore(game, state) {
@@ -48,8 +43,6 @@
         cb({
           row,
           col,
-          cell: `${row},${col}`,
-          state: window.OmokboardAdapters.omok.serialize(game),
         });
       };
     },

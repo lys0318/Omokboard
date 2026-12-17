@@ -1,3 +1,4 @@
+import { matchesToken } from './guards.mjs';
 // 윷놀이 방(2~4명) 처리. room.js가 게임이 yut일 때만 여기로 넘긴다.
 // 다른 게임의 2인 방은 room.js의 기존 경로를 그대로 쓴다.
 // 2인 방과 다른 점: 방장이 '시작'을 눌러야 시작하고, 시작한 방엔 새로 못 들어오며,
@@ -27,7 +28,8 @@ export async function join(room, ws, token) {
     const status = r.get('status');
 
     // 1) 토큰이 맞으면 원래 자리로 복귀, 2) 로비면 첫 빈자리, 3) 시작한 방엔 못 들어온다
-    let color = Y.SEATS.find((s) => players[s] && token && players[s].token === token) ?? null;
+    let color = Y.SEATS.find((s) => matchesToken(players[s]?.token, token)) ?? null;
+    if (token && !color) return { error: 'INVALID_TOKEN' };
     if (!color) {
       if (status !== 'waiting') return { error: 'ALREADY_STARTED' };
       color = Y.SEATS.find((s) => !players[s]) ?? null;
@@ -64,7 +66,7 @@ export async function join(room, ws, token) {
   for (const other of room.ctx.getWebSockets()) {
     if (other === ws) continue;
     const att = other.deserializeAttachment();
-    if (att && att.color === color) other.close(1000, 'REPLACED');
+    if (att?.color === color) { other.serializeAttachment(null); other.close(1000, 'REPLACED'); }
   }
   ws.serializeAttachment({ color, yut: true });
 
@@ -98,7 +100,7 @@ export async function start(room, ws) {
     const first = seats[0];
     const state = Y.gameState(r.get('rule'), seats, rand);
     await room.ctx.storage.put({
-      players, status: 'playing', turn: first, first, seq: 0, occupied: [], state, heldCard: null,
+      players, status: 'playing', turn: first, first, seq: 0, state, heldCard: null,
       rematchReady: {}, graceDeadline: null, result: null, pending: null, ...activity(),
     });
     return { all: { type: 'start', turn: first, seats, state } };
@@ -213,6 +215,7 @@ function toFinished(r) {
 export async function leave(room, ws) {
   const { color } = ws.deserializeAttachment() ?? {};
   if (!color) return;
+  ws.serializeAttachment(null);
   const msgs = await room.ctx.blockConcurrencyWhile(async () => {
     const r = await load(room);
     if (!r.players?.[color]) return [];
@@ -270,13 +273,15 @@ export async function rematch(room, ws) {
 // 둘 다 차례를 넘기지 않고 seq만 올린다(onThrow와 같다). 난수는 서버가 뽑는다.
 async function dokkaebiTurn(room, ws, msg, check) {
   const { color } = ws.deserializeAttachment() ?? {};
-  const r = await room.ctx.storage.get(['turn', 'seq', 'state', 'rule', 'status']);
+  const r = await room.ctx.storage.get(['turn', 'seq', 'state', 'rule', 'status', 'pending']);
   const seq = r.get('seq') ?? 0, turn = r.get('turn');
   const reject = (reason) => room.send(ws, { type: 'rejected', reason, state: r.get('state'), seq, turn });
   if (!color || r.get('status') !== 'playing') return reject('NOT_PLAYING');
   if (r.get('rule') !== 'dokkaebi') return reject('NOT_DOKKAEBI');
   if (msg.seq !== seq + 1) return reject('SEQ_MISMATCH');
   if (color !== turn) return reject('NOT_YOUR_TURN');
+  const state = r.get('state');
+  if (r.get('pending') || (msg.type === 'draw' ? state?.pouch == null : !Y.canThrow(state))) return reject('BAD_PHASE');
   const fail = check?.();
   if (fail) return reject(fail);
   return { seq: seq + 1, turn };

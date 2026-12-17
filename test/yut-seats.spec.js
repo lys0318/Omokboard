@@ -43,12 +43,11 @@ describe('윷놀이 좌석 계산', () => {
     expect(Y.dropSeat(s, 'green', false).pouch).toBe(9);
   });
 
-  it('다음 차례 검사: 없는 자리는 오류, 빈자리는 다음 사람, seats는 서버가 덮어쓴다', () => {
-    expect(Y.sanitizeMove(P, { nextTurn: 'purple' })).toEqual({ error: 'BAD_TURN' });
-    const r = Y.sanitizeMove(P, { nextTurn: 'yellow', state: { seats: ['black', 'white', 'green'], t: 1 } });
-    expect(r.nextTurn).toBe('black');
-    expect(r.state).toEqual({ seats: ['black', 'green'], t: 1 });
-    expect(Y.sanitizeMove(P, { nextTurn: 'green' }).nextTurn).toBe('green');
+  it('서버가 활성 자리 순서대로 차례를 정한다', () => {
+    const state = { rule: 'basic', results: [{ v: 1 }], canThrow: false };
+    const { move } = Y.play(state, 'black', { tokenIndex: 0, value: 1, nextTurn: 'yellow' }, null, null, P);
+    expect(move.nextTurn).toBe('green');
+    expect(move.state.seats).toEqual(['black', 'green']);
   });
 
   it('방 상태: 규칙은 dokkaebi 아니면 basic', () => {

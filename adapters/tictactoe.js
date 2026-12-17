@@ -7,11 +7,6 @@
 
   window.OmokboardAdapters.tictactoe = {
     id: 'tictactoe',
-    serverChecks: ['turn', 'emptyCell'],
-
-    serialize(game) {
-      return { board: game.board, turn: game.turnColor };
-    },
 
     restore(game, state) {
       if (!state) return;
@@ -36,7 +31,6 @@
     onLocalMove(game, cb) {
       game.hooks.afterMove = (m) => cb({
         cell: m.cell,
-        state: window.OmokboardAdapters.tictactoe.serialize(game),
       });
     },
 

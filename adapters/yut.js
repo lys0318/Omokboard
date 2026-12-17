@@ -1,36 +1,9 @@
+import { YUT_KEYS, YUT_KEY_OF, YUT_WAIT } from '../yut-rules.mjs';
 // 윷놀이 어댑터: 서버 프로토콜과 YutGame 사이를 잇는다.
 //
-// 다른 게임과 두 가지가 다르다.
-// 1) 난수: 윷 던지기는 클라이언트가 뽑으면 조작할 수 있어서, 서버가 윷가락
-//    4개의 앞뒤만 뽑아 양쪽에 뿌린다(room.js의 throw 메시지). 도·개·걸·윷·모·
-//    빽도 해석과 이동 규칙은 다른 게임처럼 클라이언트가 그대로 처리한다.
-// 2) 한 턴에 여러 행동: 윷/모가 나오면 또 던지고, 말을 잡아도 또 던지고,
-//    쌓인 결과 수만큼 말을 옮긴다. 그래서 "1수 = 1턴"이 아니다. 행동이 끝난
-//    시점의 판 상태를 통째로 보내고 받는 쪽은 그대로 반영한다(규칙 재계산 없이) —
-//    턴이 넘어가는지는 move.nextTurn으로 명시한다(리버시·점잇기와 같은 방식).
-//
-// 방(DO) 좌석은 2~4개다: 'black'·'white'·'green'·'yellow' == p1(빨강)·p2(파랑)·p3(초록)·p4(노랑).
-// 대응표 YUT_SEAT·YUT_KEY_OF는 yut.js에 있다. 판 상태의 seats(참가자 목록)는 서버가 정한다.
+// 서버가 던진 결과와 플레이어의 선택으로 판을 계산한다. 좌석과 말의 대응은 yut-rules.mjs를 공유한다.
 (function () {
   window.OmokboardAdapters = window.OmokboardAdapters || {};
-
-  function serializeState(game) {
-    const players = {};
-    for (const k of YUT_KEYS) players[k] = { tokens: game.players[k].tokens.slice(), done: game.players[k].done, shieldNode: game.players[k].shieldNode ?? null };
-    return {
-      rule: game.rule,
-      nodes: game.nodes.slice(),
-      traps: game.traps,
-      trapHit: game.trapHit, // 방금 걸린 함정: 받은 쪽도 알림을 띄운다
-      pouch: game.pouch, // 주머니를 연 채로 보낸 상태: 받은 쪽이 새로고침해도 카드를 다시 요청한다
-      players,
-      results: game.results.map((r) => ({ ...r })),
-      canThrow: game.canThrow,
-      phase: game.phase,
-      turn: YUT_SEAT[game.current],
-      seats: game.order.map((k) => YUT_SEAT[k]),
-    };
-  }
 
   function applyState(game, state) {
     if (!state) return;
@@ -74,9 +47,7 @@
 
   window.OmokboardAdapters.yut = {
     id: 'yut',
-    serverChecks: ['turn'],
 
-    serialize: serializeState,
     restore: applyState,
 
     applyMove(game, move) {
@@ -101,10 +72,7 @@
     },
 
     onLocalMove(game, cb) {
-      game.hooks.afterMove = (m) => cb({
-        nextTurn: m.nextTurn,
-        state: serializeState(game),
-      });
+      game.hooks.afterMove = cb;
     },
 
     setInputEnabled(game, on) {

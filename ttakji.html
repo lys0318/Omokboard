@@ -14,7 +14,7 @@
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
-      gtag('config', 'G-CSJW29VD6X');
+      gtag('config', 'G-CSJW29VD6X', { page_location: location.origin + location.pathname, page_referrer: document.referrer.split(/[?#]/)[0] });
     </script>
     <title>딱지치기 게임 - 무료 온라인 딱지 따먹기 (AI·2인·온라인) - 오목보드</title>
     <meta name="description" content="무료 온라인 딱지치기. 바닥에 놓인 상대 딱지의 가장자리를 노려 세게 내리쳐 뒤집으면 딴다. AI 대전(쉬움·보통·어려움), 한 화면 2인, 방 코드 온라인 대전. 설치 없이 바로 플레이.">
@@ -543,11 +543,11 @@
         </div>
     </div>
 
-    <script src="lang.js?v=13"></script>
-    <script src="ttakji.js?v=1"></script>
-    <script src="/adapters/ttakji.js?v=1"></script>
-    <script src="/multiplayer.js?v=7"></script>
-    <script>
+    <script src="lang.js?v=14"></script>
+    <script type="module" src="ttakji.js?v=2"></script>
+    <script src="/adapters/ttakji.js?v=2"></script>
+    <script src="/multiplayer.js?v=8"></script>
+    <script type="module">
     // 온라인 대전 진입점. 난수는 서버가, 뒤집힘 판정은 양쪽 브라우저가 같은 식으로 한다(adapters/ttakji.js).
     (function () {
       const game = window.ttakjiGame;

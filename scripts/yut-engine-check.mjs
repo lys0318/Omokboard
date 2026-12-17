@@ -1,3 +1,5 @@
+import { play } from '../worker/yut.mjs';
+import * as rules from '../yut-rules.mjs';
 // 윷놀이 엔진 검사: 실제 yut.js를 DOM 없이 불러와 2~4인 규칙을 확인한다.
 // 차례 순서, 모든 상대 잡기, 승리 판정, 빠진 사람 건너뛰기.
 // 실행: node scripts/yut-engine-check.mjs
@@ -5,8 +7,8 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 const pending = []; // 가짜 setTimeout: flush()로 직접 돌린다
-const ctx = vm.createContext({ Math, console, window: {}, setTimeout: (fn) => pending.push(fn) });
-const src = readFileSync(new URL('../yut.js', import.meta.url), 'utf8').replace(/window\.yutGame\s*=\s*new YutGame\(\);?/, '');
+const ctx = vm.createContext({ ...rules, Math, console, window: {}, setTimeout: (fn) => pending.push(fn) });
+const src = readFileSync(new URL('../yut.js', import.meta.url), 'utf8').replace(/^import .*;$/m, '').replace('export const YUT_COLORS','const YUT_COLORS').replace(/window\.yutGame\s*=\s*new YutGame\(\);?/, '');
 vm.runInContext(`${src}\nglobalThis.__C = YutGame;`, ctx);
 const flush = () => { while (pending.length) pending.shift()(); };
 
@@ -389,13 +391,16 @@ const dkGame = (order, traps, tokens) => {
 }
 { // 온라인: 함정과 걸린 알림이 상태로 간다. 보낸 뒤 알림은 지운다
   ctx.window.OmokboardAdapters = {};
-  vm.runInContext(readFileSync(new URL('../adapters/yut.js', import.meta.url), 'utf8'), ctx);
+  vm.runInContext(readFileSync(new URL('../adapters/yut.js', import.meta.url), 'utf8').replace(/^import .*;$/m, ''), ctx);
   const A = ctx.window.OmokboardAdapters.yut;
   const g = dkGame(['p1', 'p2'], [{ node: 8, strong: false }, { node: 14, strong: true }], { p1: [7, W, W, W] });
   g.gameMode = 'online';
-  let sent = null; A.onLocalMove(g, (m) => { sent = JSON.parse(JSON.stringify(m)); });
+  let action; A.onLocalMove(g, m => { action = m; });
   g.results = [{ v: 1, name: '도' }]; g.canThrow = false;
+  const before = structuredClone({ rule: g.rule, players: g.players, results: g.results, nodes: g.nodes, traps: g.traps, canThrow: g.canThrow });
   g.applyChosen(0, { v: 1 });
+  check(action.tokenIndex === 0 && action.value === 1 && !action.state, '보낼 말과 값만 필요');
+  const sent = play(before, 'black', action, null, null, { black: {}, white: {} }).move;
   check(JSON.stringify(sent.state.traps) === '[{"node":14,"strong":true}]' && sent.state.trapHit?.key === 'p1' && g.trapHit === null, `보낸 상태: ${JSON.stringify(sent.state.traps)} ${JSON.stringify(sent.state.trapHit)}`);
   const h = dkGame(['p1', 'p2'], [], {});
   h.gameMode = 'online';

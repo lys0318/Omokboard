@@ -58,13 +58,15 @@ describe('알람 단일 슬롯', () => {
       method: 'POST', body: JSON.stringify({ gameId: 'omok' }),
     });
     const { code, token } = await res.json();
-    const { webSocket: ws } = await SELF.fetch('https://example.com/api/room/' + code + '?token=' + token, {
-      headers: { Upgrade: 'websocket' },
+    const { webSocket: ws } = await SELF.fetch('https://example.com/api/room/' + code, {
+      headers: { Upgrade: 'websocket', Origin: 'https://example.com' },
     });
     const messages = [];
     ws.addEventListener('message', e => { messages.push(JSON.parse(e.data)); });
     const closed = new Promise(resolve => ws.addEventListener('close', resolve));
     ws.accept();
+    ws.send(JSON.stringify({ type: 'join', token }));
+    await new Promise(resolve => ws.addEventListener('message', resolve, { once: true }));
     await runInDurableObject(env.ROOM.get(env.ROOM.idFromName(code)), async (room, state) => {
       await state.storage.put('roomExpiresAt', Date.now() - 1);
       await room.alarm();

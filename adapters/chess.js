@@ -7,11 +7,6 @@
 
   window.OmokboardAdapters.chess = {
     id: 'chess',
-    serverChecks: ['turn'], // 체스는 이동한 칸에 상대 기물이 있어도 합법(캡처)이라 칸 점유 검증이 안 맞는다
-
-    serialize(game) {
-      return { fen: game.chess.fen(), history: game.chess.history() };
-    },
 
     // 서버가 준 상태로 판을 다시 그린다. 승패 판정 없이 DOM만 맞춘다.
     restore(game, state) {
@@ -28,10 +23,6 @@
       game.renderBoard();
       game.updateStatus();
       game.updatePlayerHighlight();
-    },
-
-    isFinished(game) {
-      return game.chess.game_over();
     },
 
     restoreResult(game) {
@@ -55,7 +46,6 @@
         from: m.from,
         to: m.to,
         promotion: m.promotion,
-        state: window.OmokboardAdapters.chess.serialize(game),
       });
     },
 

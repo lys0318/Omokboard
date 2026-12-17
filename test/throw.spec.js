@@ -3,12 +3,12 @@ import { describe, it, expect } from 'vitest';
 
 // 메시지를 큐에 쌓아 순서대로 꺼내 쓰는 헬퍼.
 async function connect(code, token) {
-  const qs = token ? `?token=${token}` : '';
-  const res = await SELF.fetch(`https://example.com/api/room/${code}${qs}`, {
-    headers: { Upgrade: 'websocket' },
+  const res = await SELF.fetch(`https://example.com/api/room/${code}`, {
+    headers: { Upgrade: 'websocket', Origin: 'https://example.com' },
   });
   const ws = res.webSocket;
   ws.accept();
+  ws.send(JSON.stringify({ type: 'join', token }));
   const queue = [];
   const waiters = [];
   ws.addEventListener('message', (e) => {
@@ -70,16 +70,18 @@ describe('윷 던지기(서버 난수)', () => {
     expect(toA.reason).toBe('SEQ_MISMATCH');
   });
 
-  it('던진 뒤 이어서 낸 수는 seq가 이어지고 턴을 넘긴다', async () => {
+  it('던진 뒤 서버가 결과와 다음 차례를 정한다', async () => {
     const { a, b } = await setup();
     a.ws.send(JSON.stringify({ type: 'throw', seq: 1 }));
-    await a.next();
+    const { sticks } = await a.next();
     await b.next();
 
     a.ws.send(JSON.stringify({ type: 'move', move: { nextTurn: 'white', state: { t: 1 } }, seq: 2 }));
     const toA = await a.next();
     expect(toA.type).toBe('move');
     expect(toA.seq).toBe(2);
-    expect(toA.turn).toBe('white');
+    const backDo = sticks[0] && sticks.filter(Boolean).length === 1;
+    expect(toA.turn).toBe(backDo ? 'white' : 'black');
+    expect(toA.move.state).not.toHaveProperty('t');
   });
 });

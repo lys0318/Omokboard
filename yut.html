@@ -14,7 +14,7 @@
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
-      gtag('config', 'G-CSJW29VD6X');
+      gtag('config', 'G-CSJW29VD6X', { page_location: location.origin + location.pathname, page_referrer: document.referrer.split(/[?#]/)[0] });
     </script>
     <title>윷놀이 게임 - 오목보드 | 무료 온라인 윷놀이</title>
     <meta name="description" content="무료 온라인 윷놀이. 말 4개를 먼저 완주시키세요. 지름길·잡기·업기를 갖춘 기본 윷과 멍석에 튕기는 도깨비 윷, AI 대전, 최대 4명 온라인·같은 기기 대전, 설치 없이 바로.">
@@ -716,13 +716,15 @@
         </div>
     </div>
 
-    <script src="lang.js?v=13"></script>
+    <script src="lang.js?v=14"></script>
     <script src="yut-mat.js?v=3"></script>
-    <script src="yut.js?v=13"></script>
+    <script type="module" src="yut.js?v=14"></script>
     <script type="module">import * as F from '/yut-dokkaebi.mjs?v=2'; window.YutFlick = F;</script>
-    <script src="/adapters/yut.js?v=4"></script>
-    <script src="/multiplayer.js?v=7"></script>
-    <script>
+    <script type="module" src="/adapters/yut.js?v=6"></script>
+    <script src="/multiplayer.js?v=8"></script>
+    <script type="module">
+    import { YUT_COLORS } from "/yut.js?v=14";
+    import { YUT_KEY_OF } from "/yut-rules.mjs";
     // 온라인 대전 진입점(2~4명). 같은 기기·AI 모드는 건드리지 않는다.
     (function () {
       const panel = document.getElementById("room-panel");

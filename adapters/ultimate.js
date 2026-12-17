@@ -7,16 +7,6 @@
 
   window.OmokboardAdapters.ultimate = {
     id: 'ultimate',
-    serverChecks: ['turn', 'emptyCell'],
-
-    serialize(game) {
-      return {
-        boards: game.boards,
-        boardWinner: game.boardWinner,
-        activeBoard: game.activeBoard,
-        turn: game.current,
-      };
-    },
 
     restore(game, state) {
       if (!state) return;
@@ -44,8 +34,6 @@
       game.hooks.afterMove = (m) => cb({
         sb: m.sb,
         c: m.c,
-        cell: `${m.sb}-${m.c}`,
-        state: window.OmokboardAdapters.ultimate.serialize(game),
       });
     },
 

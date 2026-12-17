@@ -1,3 +1,4 @@
+import { YutRules, YUT_FINISH, YUT_KEYS, YUT_SEAT, YUT_KEY_OF, yutFreshPlayer } from '../yut-rules.mjs';
 // 윷놀이 4인 방의 좌석 계산(순수 함수). 저장·전송은 yut-room.js가 한다.
 // 좌석 이름은 기존 2인 방의 black/white를 살리고 뒤에 두 자리를 덧붙였다.
 // 엔진 키 p1~p4(빨강·파랑·초록·노랑)에 순서대로 대응한다.
@@ -47,13 +48,55 @@ export function dropSeat(state, seat, turnChanged) {
   return next;
 }
 
-// 브라우저가 보낸 다음 차례·상태를 서버 기준으로 바로잡는다.
-// 나간 사람에게 차례를 넘기려 하면(나감과 수가 엇갈린 경우) 그다음 사람으로 넘긴다.
-export function sanitizeMove(players, move) {
-  let nextTurn = move?.nextTurn;
-  if (!SEATS.includes(nextTurn)) return { error: 'BAD_TURN' };
-  if (!players?.[nextTurn]) nextTurn = nextActive(players, nextTurn);
-  const state = move.state && typeof move.state === 'object'
-    ? { ...move.state, seats: activeSeats(players) } : move.state;
-  return { nextTurn, state };
+// 차례와 던진 결과는 서버에서만 정한다. 클라이언트는 움직일 말·사용할 값·카드 대상만 고른다.
+export const canThrow = state => state?.pouch == null && state?.canThrow !== false;
+
+export function play(state, turn, move, pending, held, players) {
+  if (!move || typeof move !== 'object') return { error: 'BAD_MOVE' };
+  const seats = activeSeats(players);
+  const current = YUT_KEY_OF[turn];
+  const game = Object.assign(new YutRules(), {
+    rule: state.rule, nodes: state.nodes ?? [], current, order: seats.map(s => YUT_KEY_OF[s]),
+    players: state.players ?? Object.fromEntries(YUT_KEYS.map(k => [k, yutFreshPlayer()])),
+    canThrow: state.canThrow !== false, traps: state.traps ?? [], results: state.results ?? [],
+  });
+  const me = game.players[current];
+  let pouch = null;
+  const bad = { error: 'BAD_MOVE' };
+  if (pending) {
+    const roll = pending.type === 'throw' ? game.rollYut(pending.sticks) : pending.result;
+    if (roll) game.results.push(roll);
+    game.canThrow = roll?.v === 4 || roll?.v === 5;
+    if (!game.hasAnyMove() && !game.canThrow) game.results = [];
+  } else if (state.pouch != null) {
+    if (!held || !game.tokensAt(current, state.pouch).length) return bad;
+    const choice = move.choice ?? null;
+    const spots = held.card === 'swap' ? game.swapTargets(current, state.pouch)
+      : ['trap','trapStrong'].includes(held.card) ? game.trapSpots() : [];
+    if (choice !== null && !spots.includes(choice)) return bad;
+    game.applyCard(held.card, current, state.pouch, choice);
+  } else {
+    const { tokenIndex, value } = move;
+    const idx = game.results.findIndex(r => r.v === value);
+    if (!Number.isInteger(tokenIndex) || tokenIndex < 0 || tokenIndex >= 4 || idx < 0) return bad;
+    const from = me.tokens[tokenIndex];
+    if (from === YUT_FINISH || !game.travel(from, value).legal) return bad;
+    game.results.splice(idx, 1);
+    const step = game.executeMove(current, tokenIndex, value);
+    if (step.captured) game.canThrow = true;
+    if (step.dokkaebi) pouch = step.dest;
+  }
+  const finished = me.done >= 4;
+  if (!finished && pouch == null && !game.results.length && !game.canThrow) {
+    game.current = game.nextPlayer(current);
+    game.players[game.current].shieldNode = null;
+    game.canThrow = true;
+  }
+  const nextTurn = YUT_SEAT[game.current];
+  const next = {
+    rule: game.rule, nodes: game.nodes, seats, players: game.players, traps: game.traps, trapHit: game.trapHit ?? null,
+    turn: nextTurn, pouch, results: game.results, canThrow: game.canThrow,
+    phase: pouch != null ? 'pouch' : game.results.length ? 'selectToken' : 'throw',
+  };
+  return { move: { by: turn, state: next, nextTurn, finished }, result: finished ? { winner: turn } : null };
 }

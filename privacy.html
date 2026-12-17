@@ -62,7 +62,7 @@
             <section class="info-section">
                 <h2>2. 자동으로 처리되는 정보</h2>
                 <ul class="rule-list" style="list-style: disc; padding-left: 1.2rem;">
-                    <li><strong>접속 기록:</strong> 사이트를 호스팅하는 Cloudflare가 서버 운영과 보안을 위해 IP 주소, 브라우저 종류, 요청 시각 같은 접속 정보를 처리합니다.</li>
+                    <li><strong>접속 기록:</strong> 사이트를 호스팅하는 Cloudflare가 서버 운영과 보안을 위해 IP 주소, 브라우저 종류, 요청 시각 같은 접속 정보를 처리합니다. 온라인 방 생성과 입장 요청이 과도하게 몰리는 것을 막기 위해 IP 주소별로 요청 횟수를 제한합니다.</li>
                     <li><strong>이용 통계:</strong> Google Analytics(GA4)로 방문한 페이지, 기기·브라우저 종류, 대략적인 지역, 그리고 게임 시작·모드 선택·난이도 선택·다시 시작 같은 게임 이용 이벤트를 수집합니다. 사이트 개선에만 사용하며, 이 과정에서 쿠키가 쓰입니다.</li>
                     <li><strong>온라인 대전:</strong> 방 코드로 대전할 때 방 코드, 게임 종류, 지금까지 둔 수(판 상태), 자리를 확인하는 무작위 토큰이 Cloudflare 서버에 저장됩니다. 이름이나 채팅은 주고받지 않습니다. 마지막 입장, 재접속, 게임 진행 또는 재대결 요청 등 이용자의 활동이 30분 동안 없으면 방이 자동으로 삭제됩니다.</li>
                     <li><strong>광고:</strong> 아래 4항의 광고 서비스가 쿠키를 사용합니다.</li>
@@ -95,7 +95,6 @@
                 <p>아래 리소스를 불러올 때 이용자의 브라우저가 해당 서버에 직접 요청하며, 이 과정에서 IP 주소 같은 접속 정보가 전달됩니다.</p>
                 <ul class="rule-list" style="list-style: disc; padding-left: 1.2rem;">
                     <li><strong>Google Fonts:</strong> 사이트 글꼴</li>
-                    <li><strong>cdnjs(Cloudflare):</strong> 체스 페이지의 규칙 판정 라이브러리</li>
                 </ul>
                 <p style="margin-top: 0.8rem;">각 서비스에는 해당 회사의 개인정보처리방침이 적용됩니다. Google 서비스는 <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google 개인정보처리방침</a>을 참고하세요.</p>
             </section>
@@ -140,7 +139,7 @@
             <section class="info-section">
                 <h2>2. Information Processed Automatically</h2>
                 <ul class="rule-list" style="list-style: disc; padding-left: 1.2rem;">
-                    <li><strong>Access logs:</strong> Cloudflare, which hosts the site, processes connection information such as IP address, browser type, and request time to run and secure its servers.</li>
+                    <li><strong>Access logs:</strong> Cloudflare, which hosts the site, processes connection information such as IP address, browser type, and request time to run and secure its servers. We limit requests to create or join rooms by IP address to prevent abuse.</li>
                     <li><strong>Usage statistics:</strong> Google Analytics (GA4) collects the pages you visit, your device and browser type, your approximate region, and game events such as starting a game, choosing a mode or difficulty, and restarting. This is used only to improve the site, and it uses cookies.</li>
                     <li><strong>Online play:</strong> When you play by room code, the room code, game type, moves played so far (board state), and a random token that identifies your seat are stored on Cloudflare servers. No names or chat are exchanged. A room is automatically deleted after 30 minutes without player activity such as joining, reconnecting, playing or requesting a rematch.</li>
                     <li><strong>Advertising:</strong> The ad services in section 4 use cookies.</li>
@@ -173,7 +172,6 @@
                 <p>When these resources load, your browser requests them directly from the provider's servers, which passes along connection information such as your IP address.</p>
                 <ul class="rule-list" style="list-style: disc; padding-left: 1.2rem;">
                     <li><strong>Google Fonts:</strong> the site's fonts</li>
-                    <li><strong>cdnjs (Cloudflare):</strong> the rules library used on the Chess page</li>
                 </ul>
                 <p style="margin-top: 0.8rem;">Each service is covered by its own company's privacy policy. For Google services, see the <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Privacy Policy</a>.</p>
             </section>

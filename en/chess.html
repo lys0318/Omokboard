@@ -14,7 +14,7 @@
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
-      gtag('config', 'G-CSJW29VD6X');
+      gtag('config', 'G-CSJW29VD6X', { page_location: location.origin + location.pathname, page_referrer: document.referrer.split(/[?#]/)[0] });
     </script>
     <title>Chess - Free Online | Omokboard</title>
     <meta name="description" content="Play free online Chess with full rules, including castling, en passant, and promotion. Play vs AI or 2-player, no install.">
@@ -38,7 +38,7 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
     <link rel="stylesheet" href="/style.css?v=19">
     <!-- chess.js for move validation -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+    <script src="/chess-rules.js"></script>
     <style>
         .chess-wrap {
             display: flex;
@@ -700,11 +700,11 @@
         </div>
     </div>
 
-    <script src="/lang.js?v=13"></script>
+    <script src="/lang.js?v=14"></script>
     <script src="/chess-ai.js?v=1"></script>
     <script src="/chess.js?v=5"></script>
-    <script src="/adapters/chess.js?v=1"></script>
-    <script src="/multiplayer.js?v=7"></script>
+    <script src="/adapters/chess.js?v=2"></script>
+    <script src="/multiplayer.js?v=8"></script>
     <script>
     // 온라인 대전 진입점. 기존 AI·2인 모드는 건드리지 않는다.
     (function () {

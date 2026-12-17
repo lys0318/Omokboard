@@ -62,13 +62,13 @@ async function createRoom() {
 function connectWS(code, token) {
   return new Promise((resolve, reject) => {
     const t0 = Date.now();
-    const qs = token ? `?token=${token}` : '';
-    const ws = new WebSocket(`wss://${HOST}/api/room/${code}${qs}`);
+    const ws = new WebSocket(`wss://${HOST}/api/room/${code}`, { headers: { Origin: `https://${HOST}` } });
     const buffer = [];
     ws.addEventListener('message', (e) => { buffer.push(JSON.parse(e.data)); });
     let opened = false;
     const timer = setTimeout(() => { ws.close(); reject(new Error('connect timeout (never opened)')); }, 10000);
     ws.addEventListener('open', () => {
+      ws.send(JSON.stringify({ type: 'join', token }));
       opened = true;
       clearTimeout(timer);
       stats.wsConnect.ok++;
@@ -107,8 +107,8 @@ function waitFor(conn, predicate, timeoutMs = 10000) {
   });
 }
 
-// 15x15 보드에서 방마다 겹치지 않는 좌표를 순서대로 뽑아 쓴다 (CELL_TAKEN 방지용, 실제 오목 규칙 검증은 서버가 안 함)
-function cellSeq(i) { return `${Math.floor(i / 15)},${i % 15}`; }
+// 15×15 범위 안에서 방마다 다른 위치부터 시작한다.
+function cellSeq(i) { return `${Math.floor(i / 15) % 15},${i % 15}`; }
 
 async function runRoom(index) {
   const room = await createRoom();
@@ -143,7 +143,7 @@ async function runRoom(index) {
       seq++;
       const cell = cellSeq(cellIdx++);
       const t0 = Date.now();
-      mover.ws.send(JSON.stringify({ type: 'move', move: { cell, by: color, state: { board: [], turn: color } }, seq }));
+      mover.ws.send(JSON.stringify({ type: 'move', move: { cell }, seq }));
       try {
         // 상대쪽에서 이 수의 브로드캐스트를 받는지로 왕복을 측정 (자기 자신 echo가 아닌 실제 전파 확인)
         const other = mover === black ? white : black;

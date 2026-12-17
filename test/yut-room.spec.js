@@ -3,12 +3,12 @@ import { describe, it, expect } from 'vitest';
 
 // 메시지를 큐에 쌓아 순서대로 꺼내 쓰는 헬퍼. 첫 메시지(joined 또는 error)를 함께 돌려준다.
 async function connect(code, token) {
-  const qs = token ? `?token=${token}` : '';
-  const res = await SELF.fetch(`https://example.com/api/room/${code}${qs}`, {
-    headers: { Upgrade: 'websocket' },
+  const res = await SELF.fetch(`https://example.com/api/room/${code}`, {
+    headers: { Upgrade: 'websocket', Origin: 'https://example.com' },
   });
   const ws = res.webSocket;
   ws.accept();
+  ws.send(JSON.stringify({ type: 'join', token }));
   const queue = [];
   const waiters = [];
   ws.addEventListener('message', (e) => {
@@ -133,28 +133,38 @@ async function playing(n) {
   return { code, people };
 }
 
+async function rolled(n) {
+  const room = await playing(n);
+  await runInDurableObject(env.ROOM.get(env.ROOM.idFromName(room.code)), async (_, st) => {
+    const state = await st.storage.get('state');
+    await st.storage.put('state', { ...state, results: [{ v: 1, name: '도' }], canThrow: false, phase: 'selectToken' });
+  });
+  return room;
+}
+
 describe('윷놀이 4인 방: 차례 검사', () => {
-  it('없는 자리를 다음 차례로 보내면 BAD_TURN, 빈자리면 다음 사람', async () => {
+  it('던지지 않고 차례를 지정하거나 말을 옮길 수 없다', async () => {
     const { people: [a] } = await playing(3);
     a.send({ type: 'move', seq: 1, move: { nextTurn: 'purple', state: {} } });
-    expect(await a.next()).toMatchObject({ type: 'rejected', reason: 'BAD_TURN' });
-    a.send({ type: 'move', seq: 1, move: { nextTurn: 'yellow', state: {} } });
-    expect(await a.next()).toMatchObject({ type: 'move', turn: 'black', seq: 1 });
+    expect(await a.next()).toMatchObject({ type: 'rejected', reason: 'BAD_MOVE' });
+    a.send({ type: 'move', seq: 1, move: { tokenIndex: 0, value: 1 } });
+    expect(await a.next()).toMatchObject({ type: 'rejected', reason: 'BAD_MOVE', seq: 0 });
   });
 
   it('move의 state.seats는 서버가 활성 자리로 덮어쓴다', async () => {
-    const { people: [a, b] } = await playing(3);
-    a.send({ type: 'move', seq: 1, move: { nextTurn: 'white', state: { seats: ['black', 'white', 'green', 'yellow'], t: 1 } } });
+    const { people: [a, b] } = await rolled(3);
+    a.send({ type: 'move', seq: 1, move: { tokenIndex: 0, value: 1, nextTurn: 'yellow', state: { seats: ['black', 'white', 'green', 'yellow'], t: 1 } } });
     const m = await b.next();
     expect(m.turn).toBe('white');
-    expect(m.move.state).toEqual({ seats: ['black', 'white', 'green'], t: 1 });
+    expect(m.move.state.seats).toEqual(['black', 'white', 'green']);
+    expect(m.move.state).not.toHaveProperty('t');
   });
 });
 
 describe('윷놀이 4인 방: 나가기', () => {
   it('판 중 나가기: 3명이면 removed, 차례가 넘어간다', async () => {
-    const { people: [a, b, c] } = await playing(3);
-    a.send({ type: 'move', seq: 1, move: { nextTurn: 'white', state: {} } });
+    const { people: [a, b, c] } = await rolled(3);
+    a.send({ type: 'move', seq: 1, move: { tokenIndex: 0, value: 1, nextTurn: 'yellow', state: {} } });
     for (const p of [a, b, c]) await p.next();
     b.send({ type: 'leave' });
     const toA = await a.next();
@@ -297,6 +307,7 @@ describe('윷놀이 연결 복구', () => {
     a.send({ type: 'move', seq: 2, move: { nextTurn: 'black', state: { phase: 'selectToken' } } });
     await until(a, 'move');
     const again = await connect(code, a.first.token);
-    expect(again.first).toMatchObject({ state: { phase: 'selectToken' }, pending: null });
+    const backDo = pending.sticks[0] && pending.sticks.filter(Boolean).length === 1;
+    expect(again.first).toMatchObject({ state: { phase: backDo ? 'throw' : 'selectToken' }, pending: null });
   });
 });

@@ -1,8 +1,9 @@
+import { matchesToken, validToken, readMessage, withinBudget } from './guards.mjs';
 import * as BB from './baseball.mjs';
 import * as TJ from './ttakji.mjs';
 import * as YUT from './yut.mjs';
 import * as YutRoom from './yut-room.js';
-import { omokResult } from './omok.mjs';
+import { boardMove, initialMarbles } from './board-moves.mjs';
 
 export const GRACE_MS = 120_000; // 재접속 유예 2분
 export const ROOM_TTL_MS = 1_800_000; // 방 유지 30분
@@ -20,6 +21,7 @@ export class RoomDO {
   constructor(ctx, env) {
     this.ctx = ctx;
     this.env = env;
+    this.joinTimers = new Map();
   }
 
   async fetch(request) {
@@ -28,16 +30,28 @@ export class RoomDO {
     if (url.pathname === '/info') return this.info();
 
     if (request.headers.get('Upgrade') === 'websocket') {
+      if (this.ctx.getWebSockets().length >= 12) return new Response(null, { status: 429 });
       const [client, server] = Object.values(new WebSocketPair());
       this.ctx.acceptWebSocket(server); // Hibernation API: 유휴 시 메모리 해제
-      await this.onJoin(server, url.searchParams.get('token'));
+      // 첫 메시지에서만 토큰을 받는다. URL과 접근 로그에는 넣지 않는다.
+      server.serializeAttachment({ joining: true });
+      this.joinTimers.set(server, setTimeout(() => {
+        this.joinTimers.delete(server);
+        if (!server.deserializeAttachment()?.color) server.close(1008, 'JOIN_TIMEOUT');
+      }, 8000));
       return new Response(null, { status: 101, webSocket: client });
     }
 
     return new Response('not found', { status: 404 });
   }
 
+  clearJoinTimer(ws) {
+    clearTimeout(this.joinTimers.get(ws));
+    this.joinTimers.delete(ws);
+  }
+
   send(ws, obj) {
+    if (obj.type !== 'error' && !ws.deserializeAttachment()?.color) return;
     // 방금 닫힌 소켓이 getWebSockets()에 잠시 남아 있을 수 있다.
     // 여기서 던지면 onJoin 전체가 500이 되어 업그레이드가 실패한다.
     try {
@@ -53,31 +67,36 @@ export class RoomDO {
 
   // Hibernation API: 소켓이 깨어나면 런타임이 이 메서드를 부른다.
   async webSocketMessage(ws, raw) {
-    let msg;
-    try {
-      msg = JSON.parse(raw);
-    } catch {
-      return;
+    const seat = ws.deserializeAttachment();
+    if (!seat) return;
+    const msg = readMessage(raw);
+    if (!msg) return ws.close(1008, 'INVALID_MESSAGE');
+    if (seat.joining) {
+      this.clearJoinTimer(ws);
+      ws.serializeAttachment(null);
+      if (msg.type !== 'join' || (msg.token != null && !validToken(msg.token))) return ws.close(1008, 'INVALID_JOIN');
+      return this.onJoin(ws, msg.token);
     }
-    if (!msg || typeof msg !== 'object') return;
+    if (!seat.color || msg.type === 'join') return ws.close(1008, 'INVALID_MESSAGE');
+    if (!withinBudget(seat, Date.now())) return ws.close(1008, 'RATE_LIMITED');
+    ws.serializeAttachment(seat);
     if (msg.type === 'move') return this.onMove(ws, msg);
     if (msg.type === 'throw') return this.onThrow(ws, msg);
     if (msg.type === 'hit') return this.onHit(ws, msg);
     if (msg.type === 'secret' || msg.type === 'guess') return this.onBaseball(ws, msg);
     // 윷놀이(2~4명) 방 전용: 방장의 시작
-    if (msg.type === 'start' && ws.deserializeAttachment()?.yut) return YutRoom.start(this, ws);
-    if (msg.type === 'flick' && ws.deserializeAttachment()?.yut) return YutRoom.flick(this, ws, msg);
-    if (msg.type === 'draw' && ws.deserializeAttachment()?.yut) return YutRoom.draw(this, ws, msg);
+    if (msg.type === 'start' && seat.yut) return YutRoom.start(this, ws);
+    if (msg.type === 'flick' && seat.yut) return YutRoom.flick(this, ws, msg);
+    if (msg.type === 'draw' && seat.yut) return YutRoom.draw(this, ws, msg);
     if (msg.type === 'leave') return this.onLeave(ws);
     if (msg.type === 'rematch') return this.onRematch(ws);
   }
 
   async onMove(ws, msg) {
     const { color } = ws.deserializeAttachment() ?? {};
-    const room = await this.ctx.storage.get(['status', 'turn', 'seq', 'state', 'occupied', 'gameId']);
+    const room = await this.ctx.storage.get(['status', 'turn', 'seq', 'state', 'gameId', 'pending', 'heldCard', 'players']);
     const seq = room.get('seq') ?? 0;
     const turn = room.get('turn');
-    const occupied = new Set(room.get('occupied') ?? []);
 
     const reject = (reason) =>
       this.send(ws, { type: 'rejected', reason, state: room.get('state'), seq, turn });
@@ -85,45 +104,34 @@ export class RoomDO {
     if (!color || room.get('status') !== 'playing' || room.get('gameId') === BB.GAME_ID) return reject('NOT_PLAYING');
     if (msg.seq !== seq + 1) return reject('SEQ_MISMATCH');
     if (color !== turn) return reject('NOT_YOUR_TURN');
-    if (msg.move?.cell && occupied.has(msg.move.cell)) return reject('CELL_TAKEN');
-    // 윷놀이(2~4명): 나간 자리로 차례를 넘기지 않고, 판 상태의 참가자 목록은 서버가 정한다.
-    if (room.get('gameId') === YUT.GAME_ID) {
-      const fixed = YUT.sanitizeMove(await this.ctx.storage.get('players'), msg.move);
-      if (fixed.error) return reject(fixed.error);
-      msg.move = { ...msg.move, nextTurn: fixed.nextTurn, state: fixed.state };
-    }
-
-    if (msg.move?.cell) occupied.add(msg.move.cell);
-    // 대부분의 게임은 매 수마다 턴이 자동으로 넘어가지만, 리버시처럼 "둘 곳이 없으면
-    // 패스"가 있는 게임은 다음 턴이 자동 반전이 아닐 수 있다. 어댑터가 move.nextTurn을
-    // 명시하면 그 값을 신뢰하고, 없으면(오목 등 기존 게임) 자동 반전으로 계산한다.
-    // 오목은 서버가 판정한다. 나머지 게임은 기존 엔진이 수와 함께 보낸 종료 여부를 보존한다.
-    const result = room.get('gameId') === 'omok' ? omokResult(msg.move, turn)
-      : msg.move?.finished === true ? { by: color, row: msg.move.row ?? null, col: msg.move.col ?? null } : null;
-    const nextTurn = result ? turn : msg.move?.nextTurn ?? (turn === 'black' ? 'white' : 'black');
+    const id = room.get('gameId');
+    const out = id === YUT.GAME_ID
+      ? YUT.play(room.get('state'), turn, msg.move, room.get('pending'), room.get('heldCard'), room.get('players'))
+      : boardMove(id, room.get('state'), turn, msg.move, room.get('pending'));
+    if (out.error) return reject(out.error);
+    const { move, result } = out;
+    const nextTurn = move.nextTurn;
     const nextSeq = seq + 1;
 
     await this.ctx.storage.put({
       seq: nextSeq,
       turn: nextTurn,
-      occupied: [...occupied],
-      state: msg.move?.state ?? room.get('state'),
+      state: move.state, heldCard: null,
       status: result ? 'finished' : 'playing', result, pending: null,
       turnDeadline: !result && TURN_TIMER_GAMES.has(room.get('gameId')) ? Date.now() + TURN_TIME_MS : null,
       ...activity(),
     });
 
-    this.broadcast({ type: 'move', move: msg.move, seq: nextSeq, turn: nextTurn, result });
+    this.broadcast({ type: 'move', move, seq: nextSeq, turn: nextTurn, result });
     await this.rescheduleAlarm();
   }
 
   // 윷놀이 전용: 윷가락 4개의 앞뒤만 서버가 뽑아서 양쪽에 뿌린다.
-  // 난수를 클라이언트가 만들면 조작할 수 있으므로 이것만 서버 권위로 두고,
-  // 도·개·걸·윷·모·빽도 해석과 이동 규칙은 다른 게임과 같이 클라이언트에 맡긴다.
+  // 연출을 마친 뒤 받은 move에서 저장해 둔 결과로 판을 갱신한다.
   // 던지기 자체는 턴을 넘기지 않는다(윷/모면 또 던지고, 이동까지 끝나야 턴 종료).
   async onThrow(ws, msg) {
     const { color } = ws.deserializeAttachment() ?? {};
-    const room = await this.ctx.storage.get(['turn', 'seq', 'state', 'status', 'gameId']);
+    const room = await this.ctx.storage.get(['turn', 'seq', 'state', 'status', 'gameId', 'pending', 'rule']);
     const seq = room.get('seq') ?? 0;
     const turn = room.get('turn');
 
@@ -134,6 +142,7 @@ export class RoomDO {
     if (msg.seq !== seq + 1) return reject('SEQ_MISMATCH');
     if (color !== turn) return reject('NOT_YOUR_TURN');
 
+    if (room.get('rule') === 'dokkaebi' || room.get('pending') || !YUT.canThrow(room.get('state'))) return reject('BAD_PHASE');
     const rnd = new Uint8Array(4);
     crypto.getRandomValues(rnd);
     const sticks = [...rnd].map((n) => n % 2 === 0);
@@ -146,10 +155,10 @@ export class RoomDO {
   }
 
   // 딱지치기 전용: 친 위치·세기는 그대로 돌려주고 난수(0~1)만 서버가 붙인다.
-  // 뒤집혔는지는 양쪽 브라우저가 같은 식으로 계산하고, 친 쪽이 move로 다음 차례를 보낸다.
+  // 연출 완료 메시지를 받으면 서버가 같은 난수로 뒤집힘과 차례를 계산한다.
   async onHit(ws, msg) {
     const { color } = ws.deserializeAttachment() ?? {};
-    const room = await this.ctx.storage.get(['turn', 'seq', 'state', 'status', 'gameId']);
+    const room = await this.ctx.storage.get(['turn', 'seq', 'state', 'status', 'gameId', 'pending', 'rule']);
     const seq = room.get('seq') ?? 0;
     const turn = room.get('turn');
 
@@ -159,6 +168,7 @@ export class RoomDO {
     if (!color || room.get('status') !== 'playing' || room.get('gameId') !== TJ.GAME_ID) return reject('NOT_PLAYING');
     if (msg.seq !== seq + 1) return reject('SEQ_MISMATCH');
     if (color !== turn) return reject('NOT_YOUR_TURN');
+    if (room.get('pending')) return reject('BAD_PHASE');
     if (!TJ.isValidShot(msg.x, msg.y, msg.power)) return reject('BAD_SHOT');
 
     const roll = crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
@@ -219,6 +229,7 @@ export class RoomDO {
     if (ws.deserializeAttachment()?.yut) return YutRoom.leave(this, ws);
     const { color } = ws.deserializeAttachment() ?? {};
     if (!color) return;
+    ws.serializeAttachment(null);
 
     const room = await this.ctx.storage.get(['players', 'gameId', 'state']);
     const players = room.get('players');
@@ -233,8 +244,7 @@ export class RoomDO {
       result: null, turnRemaining: null, pending: null,
       turn: 'black',
       seq: 0,
-      occupied: [],
-      state: bb ? BB.initialState(room.get('state')?.digits) : tj ? TJ.initialState() : null,
+      state: bb ? BB.initialState(room.get('state')?.digits) : tj ? TJ.initialState() : room.get('gameId') === 'alkkagi' ? initialMarbles(room.get('state')?.variant) : null,
       first: 'black',
       secrets: {},
       rematchReady: {},
@@ -274,7 +284,7 @@ export class RoomDO {
         const prev = room.get('state');
         const prevFirst = bb ? prev?.first : (room.get('first') ?? 'black');
         const first = (bb || tj) && prevFirst === 'black' ? 'white' : 'black';
-        const state = bb ? BB.initialState(prev?.digits, first) : tj ? TJ.initialState() : null;
+        const state = bb ? BB.initialState(prev?.digits, first) : tj ? TJ.initialState() : room.get('gameId') === 'alkkagi' ? initialMarbles(prev?.variant) : null;
         // 이미 신청한 사람이 끊겼다면 새 판도 그 사람이 돌아올 때까지 멈춘다.
         const status = players.black.connected && players.white.connected ? 'playing' : 'paused';
         const graceDeadline = status === 'paused' ? Date.now() + GRACE_MS : null;
@@ -284,7 +294,6 @@ export class RoomDO {
           turn: first,
           first,
           seq: 0,
-          occupied: [],
           state,
           secrets: {},
           rematchReady: {},
@@ -370,6 +379,7 @@ export class RoomDO {
   }
 
   async webSocketClose(ws) {
+    this.clearJoinTimer(ws);
     if (ws.deserializeAttachment()?.yut) return YutRoom.close(this, ws);
     const { color } = ws.deserializeAttachment() ?? {};
     if (!color) return;
@@ -425,9 +435,10 @@ export class RoomDO {
 
       // 1) 토큰이 맞으면 원래 자리로 복귀
       for (const seat of ['black', 'white']) {
-        if (players[seat] && token && players[seat].token === token) color = seat;
+        if (matchesToken(players[seat]?.token, token)) color = seat;
       }
-      // 2) 아니면 빈 자리
+      if (token && !color) return { error: 'INVALID_TOKEN' };
+      // 2) 초대 링크로 처음 들어온 사람은 빈 자리
       if (!color) {
         if (!players.black) color = 'black';
         else if (!players.white) color = 'white';
@@ -471,7 +482,7 @@ export class RoomDO {
     for (const other of this.ctx.getWebSockets()) {
       if (other === ws) continue;
       const att = other.deserializeAttachment();
-      if (att && att.color === color) other.close(1000, 'REPLACED');
+      if (att?.color === color) { other.serializeAttachment(null); other.close(1000, 'REPLACED'); }
     }
     ws.serializeAttachment({ color });
 
@@ -491,7 +502,7 @@ export class RoomDO {
       endsAt: result.endsAt, turnDeadline: result.turnDeadline,
       state,
       seq,
-      turn, // 턴은 서버가 권위를 갖는다 (state.turn은 착수 시점 값이라 밀림)
+      turn,
       secret, // 숫자야구만 값이 있다 (다른 게임은 undefined라 JSON에서 빠진다)
     });
 
@@ -516,7 +527,7 @@ export class RoomDO {
       return new Response(JSON.stringify({ error: 'ROOM_NOT_FOUND' }), { status: 404 });
     }
     const gameId = await this.ctx.storage.get('gameId');
-    return Response.json({ gameId });
+    return Response.json({ gameId }, { headers: { 'Cache-Control': 'no-store' } });
   }
 
   // 방을 처음 만든다. 이미 초기화됐으면 409를 준다(코드 충돌).
@@ -538,7 +549,7 @@ export class RoomDO {
       // 숫자야구는 클라이언트가 보낸 값 중 자릿수만 쓴다(단계·기록은 서버가 정한다).
       state: gameId === BB.GAME_ID ? BB.initialState(initialState?.digits)
         : gameId === TJ.GAME_ID ? TJ.initialState()
-        : gameId === YUT.GAME_ID ? YUT.lobbyState(initialState?.rule) : (initialState ?? null),
+        : gameId === YUT.GAME_ID ? YUT.lobbyState(initialState?.rule) : gameId === 'alkkagi' ? initialMarbles(initialState?.variant) : null,
       players: gameId === YUT.GAME_ID ? YUT.emptyPlayers(token) : { black: { token, connected: false }, white: null },
       // 윷놀이: 방장이 고른 규칙(기본/도깨비). 판 시작·재대결 상태를 만들 때 쓴다.
       ...(gameId === YUT.GAME_ID && { rule: YUT.lobbyState(initialState?.rule).rule }),

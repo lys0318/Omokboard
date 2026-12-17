@@ -14,7 +14,7 @@
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
-      gtag('config', 'G-CSJW29VD6X');
+      gtag('config', 'G-CSJW29VD6X', { page_location: location.origin + location.pathname, page_referrer: document.referrer.split(/[?#]/)[0] });
     </script>
     <title>알까기 게임 - 오목보드 | 무료 온라인 알까기</title>
     <meta name="description" content="무료 온라인 알까기 게임. 구슬을 튕겨 상대 구슬을 보드 밖으로 밀어내는 한국 전통 게임. AI·2인 대전 지원, 설치 없이 바로 플레이.">
@@ -550,11 +550,11 @@
         </div>
     </div>
 
-    <script src="lang.js?v=13"></script>
-    <script src="alkkagi.js?v=7"></script>
-    <script src="/adapters/alkkagi.js?v=1"></script>
-    <script src="/multiplayer.js?v=7"></script>
-    <script>
+    <script src="lang.js?v=14"></script>
+    <script type="module" src="alkkagi.js?v=8"></script>
+    <script src="/adapters/alkkagi.js?v=2"></script>
+    <script src="/multiplayer.js?v=8"></script>
+    <script type="module">
     // 온라인 대전 진입점. 기존 AI·2인 모드는 건드리지 않는다.
     (function () {
       const panel = document.getElementById('room-panel');
@@ -650,7 +650,7 @@
           adapter: window.OmokboardAdapters.alkkagi,
           ui,
           // 방장이 고른 방식(클래식/익스트림)을 첫 수 전에 입장하는 쪽에도 전달한다.
-          initialState: window.OmokboardAdapters.alkkagi.serialize(window.alkkagiGame),
+          initialState: { variant: window.alkkagiGame.variant },
         });
       }
 

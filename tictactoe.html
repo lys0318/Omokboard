@@ -14,7 +14,7 @@
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
-      gtag('config', 'G-CSJW29VD6X');
+      gtag('config', 'G-CSJW29VD6X', { page_location: location.origin + location.pathname, page_referrer: document.referrer.split(/[?#]/)[0] });
     </script>
     <title>틱택토 게임 - 오목보드 | 3×3 · 얼티메이트 틱택토</title>
     <meta name="description" content="무료 온라인 틱택토. 기본 3×3과 9개 보드의 얼티메이트 틱택토를 선택해 플레이. AI·2인 대전 지원, 설치 없이 바로 플레이하세요.">
@@ -737,12 +737,12 @@
         </div>
     </div>
 
-    <script src="lang.js?v=13"></script>
+    <script src="lang.js?v=14"></script>
     <script src="tictactoe.js?v=3"></script>
     <script src="ultimate.js?v=3"></script>
-    <script src="/adapters/tictactoe.js?v=1"></script>
-    <script src="/adapters/ultimate.js?v=1"></script>
-    <script src="/multiplayer.js?v=7"></script>
+    <script src="/adapters/tictactoe.js?v=2"></script>
+    <script src="/adapters/ultimate.js?v=2"></script>
+    <script src="/multiplayer.js?v=8"></script>
     <script>
     // 온라인 대전 진입점(클래식 3×3 전용). 얼티메이트는 별도 IIFE(아래)에서 처리한다.
     window._tttOnline = window._tttOnline || {};

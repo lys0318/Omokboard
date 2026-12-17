@@ -3,12 +3,12 @@ import { describe, it, expect } from 'vitest';
 
 // 메시지를 큐에 쌓아 순서대로 꺼내 쓰는 헬퍼. (move.spec.js와 동일 패턴)
 async function connect(code, token) {
-  const qs = token ? `?token=${token}` : '';
-  const res = await SELF.fetch(`https://example.com/api/room/${code}${qs}`, {
-    headers: { Upgrade: 'websocket' },
+  const res = await SELF.fetch(`https://example.com/api/room/${code}`, {
+    headers: { Upgrade: 'websocket', Origin: 'https://example.com' },
   });
   const ws = res.webSocket;
   ws.accept();
+  ws.send(JSON.stringify({ type: 'join', token }));
   const queue = [];
   const waiters = [];
   ws.addEventListener('message', (e) => {

@@ -3,12 +3,12 @@ import { describe, it, expect } from 'vitest';
 
 // 메시지를 큐에 쌓아 순서대로 꺼내 쓰는 헬퍼.
 async function connect(code, token) {
-  const qs = token ? `?token=${token}` : '';
-  const res = await SELF.fetch(`https://example.com/api/room/${code}${qs}`, {
-    headers: { Upgrade: 'websocket' },
+  const res = await SELF.fetch(`https://example.com/api/room/${code}`, {
+    headers: { Upgrade: 'websocket', Origin: 'https://example.com' },
   });
   const ws = res.webSocket;
   ws.accept();
+  ws.send(JSON.stringify({ type: 'join', token }));
   const queue = [];
   const waiters = [];
   ws.addEventListener('message', (e) => {
@@ -47,19 +47,15 @@ describe('수 릴레이', () => {
     expect(toB.move.cell).toBe('7,7');
   });
 
-  it('move.nextTurn을 명시하면 자동 반전 대신 그 값을 쓴다(리버시 패스 지원)', async () => {
+  it('오목에서는 서버가 수와 차례, 종료 여부를 결정한다', async () => {
     const { a, b } = await setup();
-    // 리버시처럼 패스가 있는 게임: black이 두고도 다음이 다시 black 차례인 경우
-    a.ws.send(JSON.stringify({ type: 'move', move: { nextTurn: 'black' }, seq: 1 }));
-    const toA = await a.next();
-    const toB = await b.next();
-    expect(toA.turn).toBe('black');
-    expect(toB.turn).toBe('black');
-
-    // 서버가 실제로 이 값을 저장했는지: black이 이어서 또 둘 수 있어야 한다
-    a.ws.send(JSON.stringify({ type: 'move', move: {}, seq: 2 }));
-    const toA2 = await a.next();
-    expect(toA2.type).toBe('move');
+    a.send({ type: 'move', move: { row: 7, col: 7, nextTurn: 'black', finished: true }, seq: 1 });
+    const move = await b.next();
+    expect(move).toMatchObject({ type: 'move', turn: 'white', result: null, move: { by: 'black' } });
+    expect(move.move.state.board[7][7]).toBe('black');
+    await a.next();
+    a.send({ type: 'move', move: { row: 0, col: 0 }, seq: 2 });
+    expect(await a.next()).toMatchObject({ reason: 'NOT_YOUR_TURN' });
   });
 
   it('남의 차례에 두면 rejected', async () => {

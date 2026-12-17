@@ -14,7 +14,7 @@
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
-      gtag('config', 'G-CSJW29VD6X');
+      gtag('config', 'G-CSJW29VD6X', { page_location: location.origin + location.pathname, page_referrer: document.referrer.split(/[?#]/)[0] });
     </script>
     <title>Yut Nori - Free Online Korean Board Game | Omokboard</title>
     <meta name="description" content="Free online Yut Nori: classic rules or Dokkaebi Yut, where you flick the sticks onto a mat and open goblin pouches. Play vs AI or up to 4 players online.">
@@ -717,13 +717,15 @@
         </div>
     </div>
 
-    <script src="/lang.js?v=13"></script>
+    <script src="/lang.js?v=14"></script>
     <script src="/yut-mat.js?v=3"></script>
-    <script src="/yut.js?v=13"></script>
+    <script type="module" src="/yut.js?v=14"></script>
     <script type="module">import * as F from '/yut-dokkaebi.mjs?v=2'; window.YutFlick = F;</script>
-    <script src="/adapters/yut.js?v=4"></script>
-    <script src="/multiplayer.js?v=7"></script>
-    <script>
+    <script type="module" src="/adapters/yut.js?v=6"></script>
+    <script src="/multiplayer.js?v=8"></script>
+    <script type="module">
+    import { YUT_COLORS } from "/yut.js?v=14";
+    import { YUT_KEY_OF } from "/yut-rules.mjs";
     // 온라인 대전 진입점(2~4명). 같은 기기·AI 모드는 건드리지 않는다.
     (function () {
       const panel = document.getElementById("room-panel");

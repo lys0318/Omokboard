@@ -68,6 +68,9 @@ async function htmlFiles(dir) {
   return out;
 }
 
+// 브라우저와 서버의 체스 규칙 라이브러리를 같은 버전으로 고정한다.
+await copyFile(join(ROOT, 'node_modules/chess.js/chess.js'), join(OUT, 'chess-rules.js'));
+
 let stripped = 0;
 for (const file of await htmlFiles(OUT)) {
   const src = await readFile(file, 'utf8');

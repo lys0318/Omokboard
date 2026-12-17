@@ -45,9 +45,9 @@
 - **렌더링:** HTML5 Canvas (물리/보드형 게임), CSS Grid/Flexbox + DOM (격자형 게임)
 - **외부 라이브러리:** chess.js (체스 규칙 검증) — 그 외 의존성 없음
 - **다국어:** 자체 i18n 스크립트(`lang.js`) + Node 정적 생성기(`build-en.js`)
-- **호스팅/배포:** Cloudflare Pages (GitHub 연동 자동 배포, 클린 URL, `_headers` 캐시 제어)
+- **호스팅/배포:** Cloudflare Workers 및 Durable Objects (GitHub 연동 자동 배포)
 - **분석/수익화:** Google Analytics(gtag), Google AdSense, Kakao AdFit
-- **빌드 도구:** 없음 — 정적 파일 직접 서빙 (영어판만 Node 스크립트로 생성)
+- **빌드 도구:** Node.js로 영어 페이지와 배포용 `dist/` 생성
 
 ---
 
@@ -95,16 +95,22 @@ node build-en.js
 
 ## 🚀 로컬 실행
 
-별도 빌드가 필요 없는 정적 사이트입니다.
+온라인 대전은 Wrangler의 로컬 Worker와 Durable Objects를 사용합니다. 체스 규칙 파일은 빌드할 때 설치된 chess.js에서 복사합니다.
 
 ```bash
-# 아무 정적 서버로 실행 (클린 URL 때문에 file:// 직접 열기보다 서버 권장)
-npx serve .
-# 또는
-python -m http.server
+npm ci
+node build-en.js
+npm run dev
 ```
 
-> `git push` 시 Cloudflare Pages가 자동 배포합니다.
+별도 터미널에서 `npm test`로 서버 규칙을 확인하고, `npm run smoke -- http://localhost:8787`로 로컬 페이지를 확인합니다. 포트는 Wrangler가 출력한 주소에 맞춥니다.
+
+### 온라인 방 연결
+
+- 방 생성은 `POST /api/room`을 사용합니다. 초대 링크에는 방 코드만 포함합니다.
+- 같은 출처의 `/api/room/{code}`에 WebSocket으로 연결하고 8초 안에 첫 메시지로 `{"type":"join","token":null}`을 보냅니다. 방장과 재접속자는 발급받은 토큰을 사용합니다.
+- 클라이언트는 행동만 보냅니다. 서버가 직전 판과 행동 순서를 확인하고 다음 판과 승패를 계산합니다.
+- `wrangler.jsonc`에서 IP별 1분간 방 생성 20회, 방 조회와 연결 합계 120회로 설정합니다. 한 연결의 메시지는 10초에 40개, 메시지당 16KiB까지 허용합니다.
 
 ---
 

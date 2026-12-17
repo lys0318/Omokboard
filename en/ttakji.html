@@ -14,7 +14,7 @@
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
-      gtag('config', 'G-CSJW29VD6X');
+      gtag('config', 'G-CSJW29VD6X', { page_location: location.origin + location.pathname, page_referrer: document.referrer.split(/[?#]/)[0] });
     </script>
     <title>Ttakji - Free Online Korean Paper-Flipping Game | Omokboard</title>
     <meta name="description" content="Play free online Ttakji, the Korean paper-flipping game: slam your tile beside your opponent's to flip it and take it. vs AI (easy/normal/hard), 2-player, or online by room code. No install.">
@@ -544,11 +544,11 @@
         </div>
     </div>
 
-    <script src="/lang.js?v=13"></script>
-    <script src="/ttakji.js?v=1"></script>
-    <script src="/adapters/ttakji.js?v=1"></script>
-    <script src="/multiplayer.js?v=7"></script>
-    <script>
+    <script src="/lang.js?v=14"></script>
+    <script type="module" src="/ttakji.js?v=2"></script>
+    <script src="/adapters/ttakji.js?v=2"></script>
+    <script src="/multiplayer.js?v=8"></script>
+    <script type="module">
     // 온라인 대전 진입점. 난수는 서버가, 뒤집힘 판정은 양쪽 브라우저가 같은 식으로 한다(adapters/ttakji.js).
     (function () {
       const game = window.ttakjiGame;

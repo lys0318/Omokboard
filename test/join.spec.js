@@ -11,12 +11,12 @@ async function createRoom() {
 
 // WebSocket을 열고 첫 메시지를 받는다.
 async function connect(code, token) {
-  const qs = token ? `?token=${token}` : '';
-  const res = await SELF.fetch(`https://example.com/api/room/${code}${qs}`, {
-    headers: { Upgrade: 'websocket' },
+  const res = await SELF.fetch(`https://example.com/api/room/${code}`, {
+    headers: { Upgrade: 'websocket', Origin: 'https://example.com' },
   });
   const ws = res.webSocket;
   ws.accept();
+  ws.send(JSON.stringify({ type: 'join', token }));
   const first = await new Promise((resolve) => {
     ws.addEventListener('message', (e) => resolve(JSON.parse(e.data)), { once: true });
   });
@@ -26,14 +26,14 @@ async function connect(code, token) {
 // accept 시점부터 모든 메시지를 버퍼에 쌓아두는 접속 — 동시 접속 테스트처럼
 // "이미 도착해 있었을 수도 있는" 두 번째 메시지를 놓치지 않고 확인해야 할 때 쓴다.
 function connectBuffered(code, token) {
-  const qs = token ? `?token=${token}` : '';
-  return SELF.fetch(`https://example.com/api/room/${code}${qs}`, {
-    headers: { Upgrade: 'websocket' },
+  return SELF.fetch(`https://example.com/api/room/${code}`, {
+    headers: { Upgrade: 'websocket', Origin: 'https://example.com' },
   }).then((res) => {
     const ws = res.webSocket;
     const buffer = [];
     ws.addEventListener('message', (e) => { buffer.push(JSON.parse(e.data)); });
     ws.accept();
+    ws.send(JSON.stringify({ type: 'join', token }));
     return { ws, buffer };
   });
 }
