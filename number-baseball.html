@@ -534,153 +534,26 @@
     <script src="number-baseball.js?v=2"></script>
     <script src="/adapters/number-baseball.js?v=2"></script>
     <script src="/multiplayer.js?v=9"></script>
+    <script src="/online-room.js?v=1"></script>
     <script>
-    // 온라인 대전 진입점. 숫자 정하기·부르기는 서버가 판정한다(adapters/number-baseball.js).
+    // 숫자 정하기·부르기는 서버가 판정한다(adapters/number-baseball.js).
     (function () {
       const game = window.baseballGame;
-      const panel = document.getElementById("room-panel");
-      const statusEl = document.getElementById("room-status");
-      const codeRow = document.getElementById("room-code-row");
-      const codeEl = document.getElementById("room-code");
-      const countEl = document.getElementById("room-count");
-      const onlineEndgame = document.getElementById("online-endgame");
-      const modalResetBtn = document.getElementById("bb-modal-reset");
-      const rematchBtn = document.getElementById("online-rematch-btn");
-      const endgameStatusEl = document.getElementById("online-endgame-status");
-      const winOverlay = document.getElementById("bb-win-overlay");
-
-      const t = window.i18n.t;
-      const TEXT = {
-        waiting: t("online.waiting"),
-        paused: t("online.paused"),
-        finished: t("online.finished"),
-        connected: t("online.connected"),
-        reconnecting: t("online.reconnecting"),
-        opponent_left: t("online.opponentLeft"),
-        opponent_back: t("online.opponentBack"),
-      };
-      const ERR = {
-        ROOM_FULL: t("online.err.roomFull"),
-        ROOM_NOT_FOUND: t("online.err.roomNotFound"),
-        WRONG_GAME: t("online.err.wrongGame"),
-        NOT_YOUR_TURN: t("online.err.notYourTurn"),
-        SEQ_MISMATCH: t("online.err.seqMismatch"),
-        CREATE_FAILED: t("online.err.createFailed"),
-        REPLACED: t("online.err.replaced"),
-      };
-
-      let shareLink = "";
-      let mpSession = null;
-
-      const ui = {
-        onStatus(status) {
-          if (status === "playing") {
-            countEl.textContent = "2 / 2";
-            statusEl.textContent = t("online.starting");
-            return;
-          }
-          if (status === "waiting") {
-            countEl.textContent = "1 / 2";
-            panel.classList.remove("hidden");
-            winOverlay.classList.add("hidden");
-          }
-          statusEl.textContent = TEXT[status] || status;
+      // 방장은 자릿수를 고른 뒤 게임이 이 함수를 부른다. 입장하는 쪽은 서버 상태에서 자릿수를 받는다.
+      game.hooks.onlineCreate = setupOnlineRoom({
+        gameId: 'number-baseball',
+        game,
+        overlay: 'bb-win-overlay',
+        hide: ['bb-reset-btn', 'bb-local-leave-btn', 'bb-modal-reset'],
+        createBtn: null,
+        prepare: (digits = 3) => { game.digits = digits; },
+        initialState: () => ({ digits: game.digits }),
+        onColor: (seat) => game.setColor(seat),
+        onStart(session) {
+          game.hooks.sendSecret = (secret) => session.send('secret', { secret });
+          game.hooks.sendGuess = (guess) => session.send('guess', { guess }, true);
         },
-        onCode(code, url) {
-          shareLink = url;
-          codeEl.textContent = code;
-          codeRow.classList.remove("hidden");
-          countEl.textContent = "1 / 2";
-        },
-        onError(code) {
-          statusEl.textContent = ERR[code] || code;
-          document.getElementById("join-code-error").textContent = ERR[code] || code;
-        },
-        onRematchWait() {
-          endgameStatusEl.textContent = t("online.rematchWait");
-        },
-        onRematchStart() {
-          rematchBtn.disabled = false;
-          endgameStatusEl.textContent = "";
-          winOverlay.classList.add("hidden");
-        },
-        onColor(seatColor) {
-          game.setColor(seatColor);
-        },
-      };
-
-      function doLeave() {
-        if (mpSession) mpSession.leave();
-        location.href = "/";
-      }
-
-      // digits: 방장이 고른 자릿수 (입장하는 쪽은 서버 상태에서 받는다)
-      function begin(digits) {
-        panel.classList.remove("hidden");
-        statusEl.textContent = TEXT.waiting;
-        game.digits = digits || 3;
-        game.startGame("online");
-        game.inputLocked = true;
-        document.getElementById("bb-reset-btn").classList.add("hidden");
-        document.getElementById("bb-local-leave-btn").classList.add("hidden");
-        document.getElementById("online-leave-mid-btn").classList.remove("hidden");
-        mpSession = window.Multiplayer.start({
-          gameId: "number-baseball",
-          game,
-          adapter: window.OmokboardAdapters["number-baseball"],
-          ui,
-          initialState: { digits: game.digits },
-        });
-        game.hooks.sendSecret = (secret) => mpSession.send("secret", { secret });
-        game.hooks.sendGuess = (guess) => mpSession.send("guess", { guess }, true);
-      }
-      game.hooks.onlineCreate = begin;
-
-      game.onGameOver = () => {
-        modalResetBtn.classList.add("hidden");
-        onlineEndgame.classList.remove("hidden");
-        endgameStatusEl.textContent = "";
-        rematchBtn.disabled = false;
-      };
-
-      document.getElementById("join-code-confirm").addEventListener("click", () => {
-        const code = document.getElementById("join-code-input").value.trim().toUpperCase();
-        const errEl = document.getElementById("join-code-error");
-        if (code.length !== 6) {
-          errEl.textContent = t("online.err.codeLength");
-          return;
-        }
-        location.search = "?room=" + code;
       });
-
-      document.getElementById("room-copy").addEventListener("click", () => {
-        if (shareLink) navigator.clipboard.writeText(shareLink);
-      });
-
-      document.getElementById("online-leave-btn").addEventListener("click", doLeave);
-
-      document.getElementById("online-leave-mid-btn").addEventListener("click", () => {
-        if (!confirm(t("online.confirmLeaveMidGame"))) return;
-        doLeave();
-      });
-
-      document.getElementById("online-rematch-btn").addEventListener("click", () => {
-        if (!mpSession) return;
-        mpSession.rematch();
-        rematchBtn.disabled = true;
-        endgameStatusEl.textContent = t("online.rematchWaitingSelf");
-      });
-
-      // 링크로 들어온 경우, 실제 게임 종류를 확인한 뒤 입장한다.
-      const roomParam = new URLSearchParams(location.search).get("room");
-      if (roomParam) {
-        panel.classList.remove("hidden");
-        statusEl.textContent = TEXT.waiting;
-        fetch("/api/room/" + roomParam + "/info")
-          .then((res) => (res.ok ? res.json() : Promise.reject()))
-          .then((data) => (data.gameId === "number-baseball" ? begin() : ui.onError("WRONG_GAME")))
-          .catch(() => ui.onError("ROOM_NOT_FOUND"));
-      }
     })();
     </script>
     <script src="/fx.js?v=2" defer></script>

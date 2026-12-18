@@ -18,7 +18,7 @@ class TtakjiGame {
         this.aiGames = 0;          // AI 대전 선공을 판마다 바꾸는 데 쓴다
         this.myColor = 'black';
         this.inputLocked = false;  // 온라인: 내 차례가 아니면 multiplayer.js가 잠근다
-        this.hooks = {};           // 온라인: sendHit, afterMove, onlineCreate
+        this.hooks = {};           // 온라인: sendHit, afterMove
         this.onGameOver = null;
         this.timers = [];
         this.raf = 0;
@@ -471,7 +471,6 @@ class TtakjiGame {
         on('tj-ai-btn', () => this.showStep('tj-step-diff'));
         on('tj-pvp-btn', () => this.startGame('pvp'));
         on('tj-online-btn', () => this.showStep('tj-step-online'));
-        on('online-create-btn', () => this.hooks.onlineCreate?.());
         for (const d of ['easy', 'normal', 'hard']) on(`tj-${d}-btn`, () => { this.difficulty = d; this.startGame('ai'); });
         on('tj-diff-back', () => this.showStep('tj-step-mode'));
         on('tj-hit-btn', () => this.press());

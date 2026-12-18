@@ -544,153 +544,23 @@
     </div>
 
     <script src="lang.js?v=14"></script>
-    <script type="module" src="ttakji.js?v=2"></script>
+    <script type="module" src="ttakji.js?v=3"></script>
     <script src="/adapters/ttakji.js?v=2"></script>
     <script src="/multiplayer.js?v=9"></script>
+    <script src="/online-room.js?v=1"></script>
     <script type="module">
-    // 온라인 대전 진입점. 난수는 서버가, 뒤집힘 판정은 양쪽 브라우저가 같은 식으로 한다(adapters/ttakji.js).
-    (function () {
-      const game = window.ttakjiGame;
-      const panel = document.getElementById("room-panel");
-      const statusEl = document.getElementById("room-status");
-      const codeRow = document.getElementById("room-code-row");
-      const codeEl = document.getElementById("room-code");
-      const countEl = document.getElementById("room-count");
-      const onlineEndgame = document.getElementById("online-endgame");
-      const modalResetBtn = document.getElementById("tj-modal-reset");
-      const rematchBtn = document.getElementById("online-rematch-btn");
-      const endgameStatusEl = document.getElementById("online-endgame-status");
-      const winOverlay = document.getElementById("tj-win-overlay");
-
-      const t = window.i18n.t;
-      const TEXT = {
-        waiting: t("online.waiting"),
-        paused: t("online.paused"),
-        finished: t("online.finished"),
-        connected: t("online.connected"),
-        reconnecting: t("online.reconnecting"),
-        opponent_left: t("online.opponentLeft"),
-        opponent_back: t("online.opponentBack"),
-      };
-      const ERR = {
-        ROOM_FULL: t("online.err.roomFull"),
-        ROOM_NOT_FOUND: t("online.err.roomNotFound"),
-        WRONG_GAME: t("online.err.wrongGame"),
-        NOT_YOUR_TURN: t("online.err.notYourTurn"),
-        SEQ_MISMATCH: t("online.err.seqMismatch"),
-        CREATE_FAILED: t("online.err.createFailed"),
-        REPLACED: t("online.err.replaced"),
-      };
-
-      let shareLink = "";
-      let mpSession = null;
-
-      const ui = {
-        onStatus(status) {
-          if (status === "playing") {
-            countEl.textContent = "2 / 2";
-            statusEl.textContent = t("online.starting");
-            return;
-          }
-          if (status === "waiting") {
-            countEl.textContent = "1 / 2";
-            panel.classList.remove("hidden");
-            winOverlay.classList.add("hidden");
-          }
-          statusEl.textContent = TEXT[status] || status;
-        },
-        onCode(code, url) {
-          shareLink = url;
-          codeEl.textContent = code;
-          codeRow.classList.remove("hidden");
-          countEl.textContent = "1 / 2";
-        },
-        onError(code) {
-          statusEl.textContent = ERR[code] || code;
-          document.getElementById("join-code-error").textContent = ERR[code] || code;
-        },
-        onRematchWait() {
-          endgameStatusEl.textContent = t("online.rematchWait");
-        },
-        onRematchStart() {
-          rematchBtn.disabled = false;
-          endgameStatusEl.textContent = "";
-          winOverlay.classList.add("hidden");
-        },
-        onColor(seatColor) {
-          game.setColor(seatColor);
-        },
-      };
-
-      function doLeave() {
-        if (mpSession) mpSession.leave();
-        location.href = "/";
-      }
-
-      function begin() {
-        panel.classList.remove("hidden");
-        statusEl.textContent = TEXT.waiting;
-        game.startGame("online");
-        game.inputLocked = true;
-        document.getElementById("tj-reset-btn").classList.add("hidden");
-        document.getElementById("tj-local-leave-btn").classList.add("hidden");
-        document.getElementById("online-leave-mid-btn").classList.remove("hidden");
-        mpSession = window.Multiplayer.start({
-          gameId: "ttakji",
-          game,
-          adapter: window.OmokboardAdapters.ttakji,
-          ui,
-        });
-        game.hooks.sendHit = (x, y, power) => mpSession.send("hit", { x, y, power }, true);
-      }
-      game.hooks.onlineCreate = begin;
-
-      game.onGameOver = () => {
-        modalResetBtn.classList.add("hidden");
-        onlineEndgame.classList.remove("hidden");
-        endgameStatusEl.textContent = "";
-        rematchBtn.disabled = false;
-      };
-
-      document.getElementById("join-code-confirm").addEventListener("click", () => {
-        const code = document.getElementById("join-code-input").value.trim().toUpperCase();
-        const errEl = document.getElementById("join-code-error");
-        if (code.length !== 6) {
-          errEl.textContent = t("online.err.codeLength");
-          return;
-        }
-        location.search = "?room=" + code;
-      });
-
-      document.getElementById("room-copy").addEventListener("click", () => {
-        if (shareLink) navigator.clipboard.writeText(shareLink);
-      });
-
-      document.getElementById("online-leave-btn").addEventListener("click", doLeave);
-
-      document.getElementById("online-leave-mid-btn").addEventListener("click", () => {
-        if (!confirm(t("online.confirmLeaveMidGame"))) return;
-        doLeave();
-      });
-
-      document.getElementById("online-rematch-btn").addEventListener("click", () => {
-        if (!mpSession) return;
-        mpSession.rematch();
-        rematchBtn.disabled = true;
-        endgameStatusEl.textContent = t("online.rematchWaitingSelf");
-      });
-
-      // 링크로 들어온 경우, 실제 게임 종류를 확인한 뒤 입장한다.
-      const roomParam = new URLSearchParams(location.search).get("room");
-      if (roomParam) {
-        panel.classList.remove("hidden");
-        statusEl.textContent = TEXT.waiting;
-        fetch("/api/room/" + roomParam + "/info")
-          .then((res) => (res.ok ? res.json() : Promise.reject()))
-          .then((data) => (data.gameId === "ttakji" ? begin() : ui.onError("WRONG_GAME")))
-          .catch(() => ui.onError("ROOM_NOT_FOUND"));
-      }
-    })();
+    // 난수는 서버가 정하고, 뒤집힘 판정은 양쪽 브라우저가 같은 식으로 한다.
+    const game = window.ttakjiGame;
+    setupOnlineRoom({
+      gameId: 'ttakji',
+      game,
+      overlay: 'tj-win-overlay',
+      hide: ['tj-reset-btn', 'tj-local-leave-btn', 'tj-modal-reset'],
+      onColor: (seat) => game.setColor(seat),
+      onStart(session) {
+        game.hooks.sendHit = (x, y, power) => session.send('hit', { x, y, power }, true);
+      },
+    });
     </script>
     <script src="/fx.js?v=2" defer></script>
     <script src="/analytics.js?v=1" defer></script>

@@ -723,193 +723,55 @@
     <script type="module">import * as F from '/yut-dokkaebi.mjs?v=2'; window.YutFlick = F;</script>
     <script type="module" src="/adapters/yut.js?v=6"></script>
     <script src="/multiplayer.js?v=9"></script>
+    <script src="/online-room.js?v=1"></script>
     <script type="module">
     import { YUT_COLORS } from "/yut.js?v=15";
     import { YUT_KEY_OF } from "/yut-rules.mjs";
-    // 온라인 대전 진입점(2~4명). 같은 기기·AI 모드는 건드리지 않는다.
-    (function () {
-      const panel = document.getElementById("room-panel");
-      const statusEl = document.getElementById("room-status");
-      const codeRow = document.getElementById("room-code-row");
-      const codeEl = document.getElementById("room-code");
-      const countEl = document.getElementById("room-count");
-      const playersEl = document.getElementById("room-players");
-      const startBtn = document.getElementById("room-start-btn");
-      const waitHostEl = document.getElementById("room-wait-host");
-      let mySeat = null;
-      const onlineEndgame = document.getElementById("online-endgame");
-      const modalResetBtn = document.getElementById("yut-modal-reset");
-      const rematchBtn = document.getElementById("online-rematch-btn");
-      const endgameStatusEl = document.getElementById("online-endgame-status");
-      const winOverlay = document.getElementById("yut-win-overlay");
-
-      const t = window.i18n.t;
-      const TEXT = {
-        waiting: t("online.waiting"),
-        paused: t("online.paused"),
-        finished: t("online.finished"),
-        connected: t("online.connected"),
-        reconnecting: t("online.reconnecting"),
-        opponent_left: t("online.opponentLeft"),
-        opponent_back: t("online.opponentBack"),
-      };
-      const ERR = {
-        ROOM_FULL: t("online.err.roomFull4"),
-        ALREADY_STARTED: t("online.err.alreadyStarted"),
-        NOT_HOST: t("online.err.notHost"),
-        NEED_PLAYERS: t("online.err.needPlayers"),
-        ROOM_NOT_FOUND: t("online.err.roomNotFound"),
-        WRONG_GAME: t("online.err.wrongGame"),
-        NOT_YOUR_TURN: t("online.err.notYourTurn"),
-        SEQ_MISMATCH: t("online.err.seqMismatch"),
-        CREATE_FAILED: t("online.err.createFailed"),
-        REPLACED: t("online.err.replaced"),
-      };
-
-      let shareLink = "";
-      let mpSession = null;
-
-      const ui = {
-        onStatus(status, info) {
-          if (status === "playing") {
-            statusEl.textContent = t("online.starting");
-            return;
-          }
-          if (status === "waiting") {
-            panel.classList.remove("hidden");
-            winOverlay.classList.add("hidden");
-          }
-          statusEl.textContent = TEXT[status] || status;
-        },
-        onCode(code, url) {
-          shareLink = url;
-          codeEl.textContent = code;
-          codeRow.classList.remove("hidden");
-        },
-        onError(code) {
-          statusEl.textContent = ERR[code] || code;
-          document.getElementById("join-code-error").textContent = ERR[code] || code;
-        },
-        onRematchWait() {
-          endgameStatusEl.textContent = t("online.rematchWait");
-        },
-        onRematchStart() {
-          rematchBtn.disabled = false;
-          endgameStatusEl.textContent = "";
-          winOverlay.classList.add("hidden");
-        },
-        // 방 좌석 black·white·green·yellow == 빨강·파랑·초록·노랑(YUT_KEY_OF, yut.js)
-        onColor(seatColor) {
-          mySeat = seatColor;
-          for (const s of ["black", "white", "green", "yellow"]) {
-            document.getElementById("me-" + s).classList.toggle("hidden", seatColor !== s);
-          }
-        },
-        // 로비: 모인 사람 목록. 방장만 시작할 수 있고, 2명 이상이어야 켜진다.
-        onLobby(seats, host) {
-          const en = window.i18n.getLang() === "en";
-          const dk = window.yutGame.rule === "dokkaebi";
-          countEl.textContent = seats.length + " / 4" + (dk ? (en ? " · Dokkaebi Yut" : " · 도깨비 윷") : "");
-          playersEl.replaceChildren(...seats.map((s) => {
-            const c = YUT_COLORS[YUT_KEY_OF[s]];
-            const li = document.createElement("li");
-            const dot = document.createElement("span");
-            dot.className = "dot";
-            dot.style.background = c.fill;
-            const tags = [s === host && t("yut.lobby.host"), s === mySeat && (en ? "Me" : "나")].filter(Boolean);
-            li.append(dot, en ? c.en : c.ko);
-            if (tags.length) {
-              const tag = document.createElement("span");
-              tag.className = "tag";
-              tag.textContent = "(" + tags.join(", ") + ")";
-              li.append(tag);
-            }
-            return li;
-          }));
-          const amHost = host === mySeat;
-          startBtn.classList.toggle("hidden", !amHost);
-          startBtn.disabled = seats.length < 2;
-          waitHostEl.classList.toggle("hidden", amHost);
-        },
-      };
-
-      function doLeave() {
-        if (mpSession) mpSession.leave();
-        location.href = "/";
-      }
-
-      function begin() {
-        panel.classList.remove("hidden");
-        statusEl.textContent = TEXT.waiting;
-        window.yutGame.startGame("online");
-        window.yutGame.inputLocked = true;
-        document.getElementById("yut-reset-btn").classList.add("hidden");
-        document.getElementById("yut-local-leave-btn").classList.add("hidden");
-        document.getElementById("online-leave-mid-btn").classList.remove("hidden");
-        mpSession = window.Multiplayer.start({
-          gameId: "yut",
-          game: window.yutGame,
-          adapter: window.OmokboardAdapters.yut,
-          ui,
-          initialState: { rule: window.yutGame.rule }, // 방을 만들 때만 쓰인다. 들어온 사람은 방의 규칙을 받는다
-        });
+    const game = window.yutGame;
+    const t = window.i18n.t;
+    const startBtn = document.getElementById("room-start-btn");
+    window.setupOnlineRoom({
+      gameId: "yut",
+      game,
+      overlay: "yut-win-overlay",
+      hide: ["yut-reset-btn", "yut-local-leave-btn", "yut-modal-reset"],
+      errors: { ROOM_FULL: "roomFull4" },
+      initialState: () => ({ rule: game.rule }), // 방을 만들 때만 쓰인다. 들어온 사람은 방의 규칙을 받는다
+      onStart(session) {
+        startBtn.addEventListener("click", () => session.send("start", {}));
         // 윷 던지기는 서버가 뽑는다 — 버튼을 누르면 요청만 보낸다.
-        window.yutGame.hooks.requestThrow = () => mpSession.throwDice();
+        game.hooks.requestThrow = () => session.throwDice();
         // 도깨비 윷: 튕긴 세기·방향과 주머니 열기도 서버가 흔들림·카드를 정해 모두에게 보낸다
-        window.yutGame.hooks.requestFlick = (vx, vy) => mpSession.send("flick", { vx, vy }, true);
-        window.yutGame.hooks.requestDraw = () => mpSession.send("draw", {}, true);
-      }
-
-      window.yutGame.onGameOver = () => {
-        modalResetBtn.classList.add("hidden");
-        onlineEndgame.classList.remove("hidden");
-        endgameStatusEl.textContent = "";
-        rematchBtn.disabled = false;
-      };
-
-      document.getElementById("online-create-btn").addEventListener("click", begin);
-      startBtn.addEventListener("click", () => mpSession && mpSession.send("start", {}));
-
-      document.getElementById("join-code-confirm").addEventListener("click", () => {
-        const code = document.getElementById("join-code-input").value.trim().toUpperCase();
-        const errEl = document.getElementById("join-code-error");
-        if (code.length !== 6) {
-          errEl.textContent = t("online.err.codeLength");
-          return;
-        }
-        location.search = "?room=" + code;
-      });
-
-      document.getElementById("room-copy").addEventListener("click", () => {
-        if (shareLink) navigator.clipboard.writeText(shareLink);
-      });
-
-      document.getElementById("online-leave-btn").addEventListener("click", doLeave);
-
-      document.getElementById("online-leave-mid-btn").addEventListener("click", () => {
-        if (!confirm(t("online.confirmLeaveMidGame"))) return;
-        doLeave();
-      });
-
-      document.getElementById("online-rematch-btn").addEventListener("click", () => {
-        if (!mpSession) return;
-        mpSession.rematch();
-        rematchBtn.disabled = true;
-        endgameStatusEl.textContent = t("online.rematchWaitingSelf");
-      });
-
-      // 링크로 들어온 경우, 실제 게임 종류를 확인한 뒤 입장한다
-      // (다른 게임 방 코드를 잘못 입력했을 때 엉뚱하게 들어가지 않도록).
-      const roomParam = new URLSearchParams(location.search).get("room");
-      if (roomParam) {
-        panel.classList.remove("hidden");
-        statusEl.textContent = TEXT.waiting;
-        fetch("/api/room/" + roomParam + "/info")
-          .then((res) => (res.ok ? res.json() : Promise.reject()))
-          .then((data) => (data.gameId === "yut" ? begin() : ui.onError("WRONG_GAME")))
-          .catch(() => ui.onError("ROOM_NOT_FOUND"));
-      }
-    })();
+        game.hooks.requestFlick = (vx, vy) => session.send("flick", { vx, vy }, true);
+        game.hooks.requestDraw = () => session.send("draw", {}, true);
+      },
+      // 로비: 모인 사람 목록. 방장만 시작할 수 있고, 2명 이상이어야 켜진다.
+      onLobby(seats, host) {
+        const en = window.i18n.getLang() === "en";
+        const dk = game.rule === "dokkaebi";
+        document.getElementById("room-count").textContent = seats.length + " / 4" + (dk ? (en ? " · Dokkaebi Yut" : " · 도깨비 윷") : "");
+        document.getElementById("room-players").replaceChildren(...seats.map((s) => {
+          const c = YUT_COLORS[YUT_KEY_OF[s]];
+          const li = document.createElement("li");
+          const dot = document.createElement("span");
+          dot.className = "dot";
+          dot.style.background = c.fill;
+          const tags = [s === host && t("yut.lobby.host"), s === game.myColor && (en ? "Me" : "나")].filter(Boolean);
+          li.append(dot, en ? c.en : c.ko);
+          if (tags.length) {
+            const tag = document.createElement("span");
+            tag.className = "tag";
+            tag.textContent = "(" + tags.join(", ") + ")";
+            li.append(tag);
+          }
+          return li;
+        }));
+        const amHost = host === game.myColor;
+        startBtn.classList.toggle("hidden", !amHost);
+        startBtn.disabled = seats.length < 2;
+        document.getElementById("room-wait-host").classList.toggle("hidden", amHost);
+      },
+    });
     </script>
     <script src="/fx.js?v=2" defer></script>
     <script src="/analytics.js?v=1" defer></script>
