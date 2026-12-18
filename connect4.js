@@ -401,7 +401,8 @@ class Connect4 {
         setTimeout(() => {
             const isRed = this.turnColor === 'red';
             const name  = this.gameMode === 'ai' ? (isRed ? window.i18n.t('c4.you') : window.i18n.t('c4.ai')) : (isRed ? window.i18n.t('c4.red.n') : window.i18n.t('c4.yellow.n'));
-            this.winTitle.textContent = (this.gameMode === 'ai' && !isRed) ? window.i18n.t('game.lose') : window.i18n.t('game.win');
+            const isLose = this.gameMode === 'online' ? isRed !== (this.myColor === 'black') : this.gameMode === 'ai' && !isRed;
+            this.winTitle.textContent = isLose ? window.i18n.t('game.lose') : window.i18n.t('game.win');
             this.winTitle.style.background = isRed
                 ? 'linear-gradient(to right,#ef4444,#dc2626)'
                 : 'linear-gradient(to right,#eab308,#ca8a04)';

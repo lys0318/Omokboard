@@ -554,7 +554,8 @@ class AlkkagiGame extends AlkkagiPhysics {
                         title = window.i18n.t('game.lose'); desc = window.i18n.t('ak.ai.win');
                     }
                 } else {
-                    title = window.i18n.t('game.win');
+                    const isLose = this.gameMode === 'online' && (winnerColor === 'red') !== (this.myColor === 'black');
+                    title = window.i18n.t(isLose ? 'game.lose' : 'game.win');
                     desc = winnerColor === 'red' ? window.i18n.t('ak.red.win') : window.i18n.t('ak.blue.win');
                 }
                 this.winTitle.textContent = title;

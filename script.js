@@ -629,7 +629,7 @@ class OmokGame {
 
         setTimeout(() => {
             const isBlack = this.currentTurn === 'black';
-            const isLose = !isBlack && this.gameMode === 'ai';
+            const isLose = this.gameMode === 'online' ? isBlack !== (this.myColor === 'black') : !isBlack && this.gameMode === 'ai';
             let winnerName;
             if (this.gameMode === 'ai') {
                 winnerName = isBlack ? window.i18n.t('omok.you.win') : window.i18n.t('omok.ai.win');

@@ -499,16 +499,16 @@ class DotsGame {
         this.draw();
 
         const counts = this.getCounts();
-        let title = window.i18n.t('game.win');
+        const redWins = counts.red > counts.blue;
+        const isLose = this.gameMode === 'online' ? redWins !== (this.myColor === 'black') : this.gameMode === 'ai' && !redWins;
+        let title = window.i18n.t(isLose ? 'game.lose' : 'game.win');
         let desc;
         if (counts.red === counts.blue) {
             title = window.i18n.t('game.draw');
             desc = window.i18n.t('game.draw.msg');
-        } else if (counts.red > counts.blue) {
-            title = this.gameMode === 'ai' ? window.i18n.t('game.win') : window.i18n.t('game.win');
+        } else if (redWins) {
             desc = this.gameMode === 'ai' ? window.i18n.t('dots.you.win') : window.i18n.t('dots.red.win');
         } else {
-            title = this.gameMode === 'ai' ? window.i18n.t('game.lose') : window.i18n.t('game.win');
             desc = this.gameMode === 'ai' ? window.i18n.t('dots.ai.win') : window.i18n.t('dots.blue.win');
         }
 

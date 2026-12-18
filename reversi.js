@@ -403,16 +403,16 @@ class ReversiGame {
         this.draw();
 
         const counts = this.getCounts();
-        let title;
+        const blackWins = counts.black > counts.white;
+        const isLose = this.gameMode === 'online' ? blackWins !== (this.myColor === 'black') : this.gameMode === 'ai' && !blackWins;
+        let title = window.i18n.t(isLose ? 'game.lose' : 'game.win');
         let winner;
         if (counts.black === counts.white) {
             title = window.i18n.t('game.draw');
             winner = window.i18n.t('game.draw.msg');
-        } else if (counts.black > counts.white) {
-            title = this.gameMode === 'ai' ? window.i18n.t('game.win') : window.i18n.t('game.win');
+        } else if (blackWins) {
             winner = window.i18n.t('rev.black.win');
         } else {
-            title = this.gameMode === 'ai' ? window.i18n.t('game.lose') : window.i18n.t('game.win');
             winner = this.gameMode === 'ai' ? window.i18n.t('rev.ai.win') : window.i18n.t('rev.white.win');
         }
 

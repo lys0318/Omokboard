@@ -219,7 +219,8 @@ class TicTacToe {
                 title = win ? (this.en ? 'You Win!' : '승리!') : (this.en ? 'You Lose' : '패배');
                 desc  = win ? (this.en ? 'You beat the AI.' : 'AI를 이겼습니다!') : (this.en ? 'The AI won.' : 'AI가 이겼습니다.');
             } else {
-                title = this.en ? 'Win!' : '승리!';
+                const isLose = this.gameMode === 'online' && (player === 'X') !== (this.myColor === 'black');
+                title = isLose ? (this.en ? 'You Lose' : '패배') : (this.en ? 'Win!' : '승리!');
                 desc  = (this.en ? player + ' wins!' : player + ' 승리!');
             }
             this.winTitle.textContent = title;

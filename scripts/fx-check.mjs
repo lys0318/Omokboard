@@ -11,10 +11,10 @@ let failed = 0;
 const check = (ok, msg) => { if (!ok) { failed++; console.error('FAIL', msg); } };
 
 // 1) 이김 판정: 게임들이 실제로 쓰는 결과 제목 (2048은 한/영 span이 붙어 textContent가 이어진다)
-for (const t of ['승리!', '빨강 승리!', '흑 승리!', 'You Win!', 'Red Wins!', 'Blue Wins!', '정답!', '완성!', 'Solved!', '2048 달성!You reached 2048!']) {
+for (const t of ['승리!', '빨강 승리!', '흑 승리!', 'You Win!', 'Victory!', 'Red Wins!', 'Blue Wins!', '정답!', '완성!', 'Solved!', '2048 달성!You reached 2048!']) {
   check(isWin(t) === true, `isWin(${JSON.stringify(t)}) 은 true여야 함`);
 }
-for (const t of ['패배', '패배...', 'You Lose', '무승부', '무승부입니다!', 'Draw', '펑!', 'Boom!', '게임 오버Game Over', '']) {
+for (const t of ['패배', '패배...', 'Defeat...', 'You Lose', '무승부', '무승부입니다!', 'Draw', '펑!', 'Boom!', '게임 오버Game Over', '']) {
   check(isWin(t) === false, `isWin(${JSON.stringify(t)}) 은 false여야 함`);
 }
 

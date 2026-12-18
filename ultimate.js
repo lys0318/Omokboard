@@ -348,7 +348,8 @@ class UltimateTTT {
                 title = win ? (this.en?'You Win!':'승리!') : (this.en?'You Lose':'패배');
                 desc = win ? (this.en?'You won the big board!':'큰 보드를 차지했습니다!') : (this.en?'The AI won.':'AI가 이겼습니다.');
             } else {
-                title = (this.en?'Win!':'승리!');
+                const isLose = this.gameMode === 'online' && (winner === 'X') !== (this.myColor === 'black');
+                title = isLose ? (this.en?'You Lose':'패배') : (this.en?'Win!':'승리!');
                 desc = winner + (this.en?' wins the big board!':' 승리!');
             }
             this.winTitle.textContent = title; this.winDesc.textContent = desc;

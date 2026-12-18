@@ -2,7 +2,7 @@
 // 게임 코드는 건드리지 않는다. 화면 변화(상태 글자, 결과 창의 hidden 해제)를 감지해 연출만 붙인다.
 // 설계: docs/superpowers/specs/2026-11-02-pop-redesign-design.md §6. 검사: scripts/fx-check.mjs
 const FX = (() => {
-    const WIN = /승리|Wins?!|정답|완성|Solved|달성|reached 2048/;
+    const WIN = /승리|Wins?!|Victory|정답|완성|Solved|달성|reached 2048/;
     const NOT_WIN = /패배|Lose|무승부|Draw|펑|Boom|게임 오버|Game Over/;
     const isWin = (title) => WIN.test(title) && !NOT_WIN.test(title);
 

@@ -186,6 +186,7 @@
         session.attempt = 0;
         session.ready = msg.rematchReady ?? {};
         session.color = msg.color;
+        game.myColor = msg.color; // 결과 창이 내 기준으로 승리/패배를 고른다
         session.seq = msg.seq;
         session.graceUntil = 0;
         if (msg.token) store.setItem(tokenKey(session.code), msg.token);

@@ -555,6 +555,9 @@ class YutGame extends YutRules {
                         const win = pk === 'p1';
                         title = win ? (this.en ? 'You Win!' : '승리!') : (this.en ? 'You Lose' : '패배');
                         desc = win ? (this.en ? 'All 4 mal finished!' : '말 4개 완주!') : (this.en ? 'The AI finished first.' : 'AI가 먼저 완주했습니다.');
+                    } else if (this.gameMode === 'online') {
+                        title = YUT_SEAT[pk] === this.myColor ? (this.en ? 'You Win!' : '승리!') : (this.en ? 'You Lose' : '패배');
+                        desc = this.playerName(pk) + (this.en ? ' finished all 4 mal!' : '이 말 4개를 모두 완주했습니다!');
                     } else {
                         title = this.playerName(pk) + (this.en ? ' Wins!' : ' 승리!');
                         desc = this.en ? 'All 4 mal finished!' : '말 4개를 모두 완주했습니다!';
