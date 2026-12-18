@@ -105,7 +105,7 @@ npm run dev
 
 별도 터미널에서 `npm test`로 서버 규칙을 확인하고, `npm run smoke -- http://localhost:8787`로 로컬 페이지를 확인합니다. 포트는 Wrangler가 출력한 주소에 맞춥니다.
 
-`main`에 푸시하면 Cloudflare가 `npm run build`를 돌려 배포합니다. 이 명령은 `npm run check`(서버 테스트와 화면·규칙 점검)를 먼저 돌리므로, 하나라도 실패하면 배포되지 않습니다. 오래 걸리는 AI 난이도 점검(`scripts/*-ai-check.mjs`)은 AI를 고쳤을 때 직접 돌립니다.
+`main`에 푸시하면 Cloudflare가 `npm run build`를 돌려 배포합니다. 이 명령은 `dist/`를 만든 뒤 `npm run check`(서버 테스트와 화면·규칙 점검)를 돌리므로, 하나라도 실패하면 배포되지 않습니다. 오래 걸리는 AI 난이도 점검(`scripts/*-ai-check.mjs`)은 AI를 고쳤을 때 직접 돌립니다.
 
 ### 온라인 방 연결
 
