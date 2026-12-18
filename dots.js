@@ -80,8 +80,8 @@ class DotsGame {
             this.draw();
         };
 
-        this.canvas.addEventListener('pointerdown', (e) => {
-            e.preventDefault();
+        // 누르는 순간이 아니라 click에서 긋는다 → 화면을 쓸어 넘길 때 선이 그어지지 않는다
+        this.canvas.addEventListener('click', (e) => {
             if (!this.canHumanMove()) return;
             const line = this.getLineAt(this.getPos(e));
             if (line) this.placeLine(line);

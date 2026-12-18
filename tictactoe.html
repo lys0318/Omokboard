@@ -35,7 +35,7 @@
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-    <link rel="stylesheet" href="style.css?v=19">
+    <link rel="stylesheet" href="style.css?v=20">
     <!-- Google AdSense -->
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8051681065734198"
      crossorigin="anonymous"></script>
@@ -61,13 +61,6 @@
         .ttt-cell.win { background: rgba(251,191,36,0.18); border-color: rgba(251,191,36,0.6); box-shadow: 0 0 18px rgba(251,191,36,0.45); }
         .ttt-mark { width: 16px; height: 16px; border-radius: 4px; }
         /* 얼티메이트 */
-        /* main이 flex(align-items:center) 자식이라 자식 폭 기준 shrink-to-fit으로 계산되며,
-           .game-info(너비 100%)의 콘텐츠 폭이 board(468px)보다 좁게 잡혀 보드가 왼쪽으로 치우쳐 보인다.
-           main 자체 폭을 board와 동일한 값으로 고정해 중앙 정렬을 강제한다. */
-        #ttt-ultimate main {
-            width: min(94vw, 468px);
-            margin: 0 auto;
-        }
         .uttt-board {
             display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 6px;
             width: min(94vw, 468px); aspect-ratio: 1; background: #5a3c1e; padding: 6px; border-radius: 8px;
@@ -227,7 +220,7 @@
                     <span class="mode-desc"><span class="ko-only">9개 보드 전략</span><span class="en-only" style="display:none;">9-board strategy</span></span>
                 </button>
             </div>
-            <a href="/" class="mode-back-btn" style="margin-top:2.75rem;"><span class="ko-only">← 홈으로</span><span class="en-only" style="display:none;">← Home</span></a>
+            <a href="/" class="mode-back-btn"><span class="ko-only">← 홈으로</span><span class="en-only" style="display:none;">← Home</span></a>
         </div>
     </div>
     <div id="ttt-mode-overlay" class="game-mode-overlay hidden">
@@ -245,7 +238,7 @@
                     </button>
                 </div>
                 <button class="mode-back-btn to-variant">← <span class="ko-only">다른 틱택토</span><span class="en-only" style="display:none;">Other mode</span></button>
-                <a href="/" class="mode-back-btn" style="margin-top:2.75rem;"><span class="ko-only">← 홈으로</span><span class="en-only" style="display:none;">← Home</span></a>
+                <a href="/" class="mode-back-btn"><span class="ko-only">← 홈으로</span><span class="en-only" style="display:none;">← Home</span></a>
             </div>
             <div id="ttt-step-online" class="hidden">
                 <p class="mode-subtitle"><span class="ko-only">온라인 대전</span><span class="en-only" style="display:none;">Online Match</span></p>
@@ -333,7 +326,7 @@
                     </button>
                 </div>
                 <button class="mode-back-btn to-variant">← <span class="ko-only">다른 틱택토</span><span class="en-only" style="display:none;">Other mode</span></button>
-                <a href="/" class="mode-back-btn" style="margin-top:2.75rem;"><span class="ko-only">← 홈으로</span><span class="en-only" style="display:none;">← Home</span></a>
+                <a href="/" class="mode-back-btn"><span class="ko-only">← 홈으로</span><span class="en-only" style="display:none;">← Home</span></a>
             </div>
             <div id="uttt-step-online" class="hidden">
                 <p class="mode-subtitle"><span class="ko-only">온라인 대전</span><span class="en-only" style="display:none;">Online Match</span></p>
@@ -737,13 +730,13 @@
         </div>
     </div>
 
-    <script src="lang.js?v=14"></script>
+    <script src="lang.js?v=15"></script>
     <script src="tictactoe.js?v=4"></script>
     <script src="ultimate.js?v=4"></script>
     <script src="/adapters/tictactoe.js?v=2"></script>
     <script src="/adapters/ultimate.js?v=2"></script>
     <script src="/multiplayer.js?v=9"></script>
-    <script src="/online-room.js?v=1"></script>
+    <script src="/online-room.js?v=2"></script>
     <script>
     // 한 페이지에 온라인 게임이 둘이다. 초대 링크로 들어오면 서버가 알려 준 쪽으로 입장한다.
     setupOnlineRoom({
@@ -791,7 +784,7 @@
         document.getElementById('variant-ultimate').addEventListener('click', () => window.tttHub.pickVariant('ultimate'));
         document.querySelectorAll('.to-variant').forEach(b => b.addEventListener('click', () => window.tttHub.showVariant()));
     </script>
-    <script src="/fx.js?v=2" defer></script>
+    <script src="/fx.js?v=3" defer></script>
     <script src="/analytics.js?v=1" defer></script>
 </body>
 </html>

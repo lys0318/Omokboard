@@ -23,7 +23,7 @@ for (const f of pages) {
   check(`${f}: Black Han Sans 링크`, h.includes('fonts.googleapis.com/css2?family=Black+Han+Sans'));
   check(`${f}: Pretendard 링크`, h.includes('pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css'));
   check(`${f}: jsDelivr preconnect`, h.includes('rel="preconnect" href="https://cdn.jsdelivr.net"'));
-  check(`${f}: style.css?v=19`, h.includes('style.css?v=19'));
+  check(`${f}: style.css?v=20`, h.includes('style.css?v=20'));
 }
 for (const f of ['style.css', 'dots.js', 'yut.js']) check(`${f}: Outfit 없음`, !read(f).includes('Outfit'));
 
@@ -118,11 +118,16 @@ for (const f of pages) {
 // 6) 연출 스크립트 fx.js: 14개 게임 페이지에만
 const gameFiles = new Set(Object.values(GAMES).flat().map((g) => `${g}.html`));
 for (const f of pages) {
-  const has = read(f).includes('<script src="/fx.js?v=2" defer></script>');
+  const has = read(f).includes('<script src="/fx.js?v=3" defer></script>');
   check(`${f}: fx.js ${gameFiles.has(f) ? '포함' : '없음'}`, has === gameFiles.has(f));
 }
 
-// 7) 후원 계좌 자리표시가 그대로 배포되지 않게
+// 7) 톡 눌러 두는 판은 쓸어 넘길 수 있어야 한다: 손을 대는 순간 두거나 화면 넘기기를 막으면 넘기려다 수가 두어진다
+for (const g of ['connect4', 'reversi', 'dots']) {
+  check(`${g}: 쓸어 넘기기를 막지 않음`, !/touch-action:\s*none/.test(read(`${g}.html`)) && !/'(touchstart|touchend|pointerdown)'/.test(read(`${g}.js`)));
+}
+
+// 8) 후원 계좌 자리표시가 그대로 배포되지 않게
 check('about.html: 후원 계좌 자리표시가 남음', !read('about.html').includes('[계좌번호]'));
 
 if (failed) { console.log(`${failed}개 실패`); process.exit(1); }

@@ -129,8 +129,9 @@ h1 {
     align-items: center;
     width: 100%;
     max-width: var(--board-size);
+    gap: 1rem;
     background: var(--surface);
-    padding: 1rem 2rem;
+    padding: 1rem 1.25rem;
     border-radius: 14px;
     border: var(--line);
     box-shadow: var(--drop);
@@ -656,7 +657,9 @@ body[data-cat="solo"] .mode-btn:hover .mode-icon { color: #b8860b; } /* 노랑�
 }
 
 .mode-back-btn {
-    margin-top: 1.2rem;
+    display: inline-block;
+    margin-top: 0.5rem;
+    padding: 0.8rem 1.2rem; /* 손가락으로 누를 수 있게 높이 44px */
     background: none;
     border: none;
     color: var(--text-muted);
@@ -759,7 +762,7 @@ body[data-cat="solo"] .mode-btn:hover .mode-icon { color: #b8860b; } /* 노랑�
 /* Generic mode overlay for all games */
 /* 모드 선택 창은 화면 전체가 아니라 게임판 영역(main.game-stage)만 덮는다.
    그래야 처음 들어왔을 때도 아래 공략 본문이 보이고 페이지가 스크롤된다. */
-.game-stage { position: relative; }
+.game-stage { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.6rem; scroll-margin-top: 0.5rem; }
 /* 틱택토는 판이 작아 영역이 짧다 → 모드 고르기 카드가 열려 있는 동안만 영역을 늘린다 */
 .game-stage:has(> #ttt-mode-overlay:not(.hidden)) { min-height: 620px; }
 .game-mode-overlay {
@@ -899,10 +902,8 @@ footer {
 
 /* Responsive */
 @media (max-width: 600px) {
-    .app-container { padding: 0.6rem; }
+    .app-container { padding: 0.6rem; gap: 1.25rem; }
     h1 { font-size: 2.2rem; }
-    .game-info { flex-direction: column; gap: 1rem; padding: 1rem; }
-    .status-center { order: -1; margin-bottom: 0.5rem; }
     .lang-toggle-btn { margin-left: 0; }
 
     /* 12개 게임 링크가 3~4줄로 줄바꿈되며 보드까지의 스크롤을 늘리던 문제 →
@@ -946,6 +947,46 @@ footer {
        실제 남는 폭 기준으로 다시 계산하고 카드 패딩도 함께 줄여 셀을 최대화 */
     .board-container { padding: 0.5rem; }
     :root { --board-size: min(calc(100vw - 2.2rem), 420px); }
+}
+
+/* 좁은 화면(세로·눕힌 휴대폰): 차례는 윗줄, 두 사람은 아랫줄에 나란히.
+   세로로 쌓으면 판과 버튼이 한 화면에 안 들어온다 */
+@media (max-width: 600px), (orientation: landscape) and (max-height: 500px) {
+    .game-info { flex-wrap: wrap; justify-content: center; gap: 0.4rem 1.5rem; padding: 0.75rem 1rem; }
+    .status-center { order: -1; flex-basis: 100%; }
+}
+
+/* 휴대폰을 눕히면 판은 왼쪽에 화면 높이만큼, 차례와 버튼은 오른쪽에 둔다.
+   .playing은 모드 선택이 끝나면 fx.js가 붙인다 */
+@media (orientation: landscape) and (max-height: 500px) {
+    .app-container { padding: 0.5rem; gap: 1rem; }
+    .playing {
+        --fit: calc(100svh - 1rem);
+        --board-size: calc(var(--fit) - 1.5rem);
+        --cell-size: calc(var(--board-size) / 15);
+        width: 100%;
+        display: grid;
+        grid-template: repeat(5, auto) 1fr / auto minmax(0, 1fr);
+        align-items: start;
+        gap: 0.5rem 1rem;
+    }
+    .playing :is(.c4-game-area, .reversi-game-area, .dots-game-area, .alkkagi-wrap, .tj-board, .chess-wrap) { display: contents; }
+    .playing > *, .playing :is(.alkkagi-wrap, .tj-board, .chess-wrap) > * { grid-column: 2; max-width: 100%; }
+    .playing :is(.controls, .ak-legend) { flex-wrap: wrap; justify-content: center; }
+    .playing :is(canvas, .board-container, #chess-board-rows, .sudoku-board, .ttt-board, .uttt-board, .mine-board, .g2048-board, .bb-board, .ladder-stage) {
+        grid-column: 1;
+        grid-row: 1 / -1;
+        max-width: none;
+    }
+    .playing :is(canvas, .sudoku-board, .ttt-board, .uttt-board, .mine-board, .g2048-board),
+    .playing #tj-canvas, .playing #alkkagi-canvas { width: var(--fit); height: var(--fit); }
+    .playing .board-container { padding: 0.5rem; }
+    .playing :is(.chess-labels-top, .chess-labels-bottom) { display: none; }
+    .playing .chess-row-wrap { width: calc(var(--fit) + 28px); } /* 양옆 줄 번호 56px, 칸 테두리 32px */
+    .playing .sudoku-board { grid-template: repeat(9, minmax(0, 1fr)) / repeat(9, minmax(0, 1fr)); }
+    .playing .sudoku-cell { font-size: 1.1rem; }
+    .playing .ladder-stage { width: 50vw; margin: 0 1.5rem 0 0.75rem; } /* 양 끝 칸이 조금 튀어나온다 */
+    .playing #ladder-canvas { height: calc(var(--fit) - 7rem); }
 }
 
 /* 접근성: 키보드 포커스 링 (다크 테마 대비 확보) */
@@ -1005,9 +1046,9 @@ html {
 }
 
 /* 모바일 터치 정교화 */
-/* 캔버스 게임(알까기·사다리·리버시 등)은 브라우저 제스처(스크롤·줌)를 게임이 소유 */
+/* 판 위를 쓸어도 화면이 넘어간다. 끌어서 노는 알까기·2048만 자기 페이지에서 none으로 막는다 */
 canvas {
-    touch-action: none;
+    touch-action: manipulation;
     -webkit-user-select: none;
     user-select: none;
 }

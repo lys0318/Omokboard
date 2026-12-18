@@ -51,7 +51,7 @@ class Connect4 {
     getCell(px, py) {
         const cs  = this.cellSize;
         const bl  = this.boardLeft, bt = this.boardTop;
-        const thr = cs * 0.48;
+        const thr = cs * 0.71; // 네 점의 한가운데를 눌러도 가장 가까운 점에 놓이게
         let best = null, bestDist = Infinity;
         for (let r = 0; r < this.ROWS; r++) {
             for (let c = 0; c < this.COLS; c++) {
@@ -68,10 +68,7 @@ class Connect4 {
             const rect = this.canvas.getBoundingClientRect();
             const sx = this.canvas.width / rect.width;
             const sy = this.canvas.height / rect.height;
-            const src = e.touches && e.touches.length
-                ? e.touches[0]
-                : (e.changedTouches && e.changedTouches.length ? e.changedTouches[0] : e);
-            return { x: (src.clientX - rect.left)*sx, y: (src.clientY - rect.top)*sy };
+            return { x: (e.clientX - rect.left)*sx, y: (e.clientY - rect.top)*sy };
         };
 
         this.canvas.addEventListener('click', e => {
@@ -90,22 +87,6 @@ class Connect4 {
             this.draw();
         });
         this.canvas.addEventListener('mouseleave', () => { this.hoverPos = null; this.draw(); });
-        this.canvas.addEventListener('touchstart', e => {
-            const { x, y } = getPos(e);
-            this.hoverPos = this.getCell(x, y);
-            this.draw();
-            e.preventDefault();
-        }, { passive: false });
-        this.canvas.addEventListener('touchend', e => {
-            if (this.isGameOver || this.isAIThinking) return;
-            if (this.gameMode === 'ai' && this.turnColor === 'yellow') return;
-            if (this.gameMode === 'online' && this.inputLocked) return;
-            const { x, y } = getPos(e);
-            const cell = this.getCell(x, y);
-            if (cell) this.placePiece(cell.r, cell.c);
-            this.hoverPos = null;
-            e.preventDefault();
-        }, { passive: false });
 
         document.getElementById('c4-pvp-btn').addEventListener('click', () => this.startGame('pvp'));
         document.getElementById('c4-ai-select-btn').addEventListener('click', () => {

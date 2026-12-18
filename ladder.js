@@ -44,10 +44,11 @@ class Ladder {
     setup(n) {
         this.n = n;
         this.tops = Array.from({ length: n }, () => '');
-        this.results = Array.from({ length: n }, (_, i) => (this.en ? 'Result ' : '결과') + (i + 1));
+        this.results = Array.from({ length: n }, (_, i) => (this.en ? (n > 5 ? '#' : 'Result ') : '결과') + (i + 1));
         this.canvas.width = this.canvas.clientWidth;
         this.canvas.height = this.canvas.clientHeight;
         this.xs = this.computeXs(n, this.canvas.width, 28);
+        this.canvas.parentElement.style.setProperty('--slot', this.xs[1] - this.xs[0] + 'px'); // 칸이 서로 겹치지 않는 너비
         this.buildTops();
         this.buildResults();
         this.rungs = this.generateRungs(n);

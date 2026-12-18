@@ -72,12 +72,9 @@ class ReversiGame {
     bindEvents() {
         const getPos = (e) => {
             const rect = this.canvas.getBoundingClientRect();
-            const src = e.touches && e.touches.length
-                ? e.touches[0]
-                : (e.changedTouches && e.changedTouches.length ? e.changedTouches[0] : e);
             return {
-                x: (src.clientX - rect.left) * (this.canvas.width / rect.width),
-                y: (src.clientY - rect.top) * (this.canvas.height / rect.height)
+                x: (e.clientX - rect.left) * (this.canvas.width / rect.width),
+                y: (e.clientY - rect.top) * (this.canvas.height / rect.height)
             };
         };
 
@@ -100,22 +97,6 @@ class ReversiGame {
             this.hoverMove = null;
             this.draw();
         });
-
-        this.canvas.addEventListener('touchstart', (e) => {
-            this.hoverMove = this.getCell(getPos(e));
-            this.draw();
-            e.preventDefault();
-        }, { passive: false });
-
-        this.canvas.addEventListener('touchend', (e) => {
-            if (this.isGameOver || this.isAIThinking) return;
-            if (this.gameMode === 'ai' && this.currentTurn === 'white') return;
-            if (this.gameMode === 'online' && this.inputLocked) return;
-            const cell = this.getCell(getPos(e));
-            if (cell) this.placeStone(cell.r, cell.c);
-            this.hoverMove = null;
-            e.preventDefault();
-        }, { passive: false });
 
         document.getElementById('rev-pvp-btn').addEventListener('click', () => this.startGame('pvp'));
         document.getElementById('rev-ai-select-btn').addEventListener('click', () => {

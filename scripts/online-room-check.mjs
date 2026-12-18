@@ -27,11 +27,12 @@ class El {
     const set = new Set(cls.split(/\s+/).filter(Boolean));
     this.classList = { add: (c) => set.add(c), remove: (c) => set.delete(c), contains: (c) => set.has(c),
       toggle: (c, on = !set.has(c)) => (on ? set.add(c) : set.delete(c)) };
-    Object.assign(this, { style: {}, textContent: '', value: '', disabled: false, children: [], on: {} });
+    Object.assign(this, { style: {}, textContent: '', innerHTML: '링크 복사', value: '', disabled: false, children: [], on: {} });
   }
   addEventListener(type, f) { (this.on[type] ??= []).push(f); }
   click() { for (const f of this.on.click ?? []) f({ type: 'click' }); }
   append(...c) { this.children.push(...c); }
+  before(el) { this.prev = el; }
   replaceChildren(...c) { this.children = c; }
 }
 
@@ -41,7 +42,7 @@ function open(file, search, info) {
   for (const [tag] of html.matchAll(/<[a-z][^>]*\bid="[^"]+"[^>]*>/g)) {
     els[tag.match(/\bid="([^"]+)"/)[1]] = new El(tag.match(/\bclass="([^"]*)"/)?.[1]);
   }
-  const calls = { start: [], session: [], confirm: true, copied: null };
+  const calls = { start: [], session: [], confirm: true, copied: null, timers: [], shared: [] };
   const makeGame = () => ({ hooks: {}, variant: 'extreme', rule: 'dokkaebi', modes: [],
     startGame(m) { this.modes.push(m); }, setColor(c) { this.setTo = c; }, showModeScreen() {} });
   const win = { i18n: { t: (k) => k, getLang: () => 'ko' }, OmokboardAdapters: {} };
@@ -52,7 +53,9 @@ function open(file, search, info) {
   const color = { fill: '#fff', ko: '색', en: 'C' };
   const ctx = vm.createContext({
     window: win, console, location, URLSearchParams, confirm: () => calls.confirm,
-    navigator: { clipboard: { writeText: (s) => { calls.copied = s; } } },
+    navigator: { clipboard: { writeText: async (s) => { if (calls.blocked) throw new Error('복사 막힘'); calls.copied = s; } },
+      share: async (d) => { calls.shared.push(d); throw new Error('공유 창을 닫음'); } },
+    prompt: (_, s) => { calls.prompted = s; }, setTimeout: (f) => calls.timers.push(f),
     document: { getElementById: (id) => els[id] ?? null, createElement: () => new El(), querySelectorAll: () => [] },
     fetch: async (url) => { calls.url = url; return { ok: !!info, json: async () => info }; },
     YUT_COLORS: { p1: color, p2: color, p3: color, p4: color }, YUT_KEY_OF: { black: 'p1', white: 'p2', green: 'p3', yellow: 'p4' },
@@ -90,8 +93,14 @@ for (const dir of ['', 'en/']) for (const [page, gameId, name, prefix, hide, ove
     eq('버튼 감춤', [...hide.map(hidden), hidden(prefix + 'online-leave-mid-btn')], [true, true, false]);
 
     // 2) 코드·색·상태·오류 표시
-    ui.onCode('ABC123', 'https://x/?room=ABC123'); els['room-copy'].click();
-    eq('코드', [els['room-code'].textContent, hidden('room-code-row'), calls.copied], ['ABC123', false, 'https://x/?room=ABC123']);
+    const url = 'https://x/?room=ABC123', copy = els['room-copy'];
+    copy.innerHTML = ''; ui.onCode('ABC123', url); copy.click(); await tick();
+    eq('코드', [els['room-code'].textContent, hidden('room-code-row'), calls.copied], ['ABC123', false, url]);
+    eq('복사 표시', copy.textContent, 'online.copied');
+    calls.timers.forEach((f) => f()); eq('복사 표시 되돌림', copy.innerHTML, '링크 복사');
+    calls.blocked = true; copy.click(); await tick(); eq('복사가 막히면 주소 보여 주기', calls.prompted, url);
+    const share = copy.prev; ui.onCode('ABC123', url); eq('공유 버튼은 하나', copy.prev === share, true);
+    share.click(); await tick(); eq('공유', calls.shared, [{ text: 'online.shareText', url }]);
     for (const seat of ['black', 'white']) {
       game.myColor = seat; ui.onColor(seat); // 순서는 multiplayer.js와 같다
       if (['ttakji', 'number-baseball'].includes(gameId)) eq('내 색', game.setTo, seat);

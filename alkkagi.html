@@ -35,7 +35,7 @@
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-    <link rel="stylesheet" href="style.css?v=19">
+    <link rel="stylesheet" href="style.css?v=20">
     <style>
         .alkkagi-wrap {
             display: flex;
@@ -185,7 +185,7 @@
                         <span class="mode-desc" data-i18n="ak.extreme.desc">중앙 장애물 3개 추가</span>
                     </button>
                 </div>
-                <a href="/" class="mode-back-btn" style="margin-top:2.75rem;"><span class="ko-only">← 홈으로</span><span class="en-only" style="display:none;">← Home</span></a>
+                <a href="/" class="mode-back-btn"><span class="ko-only">← 홈으로</span><span class="en-only" style="display:none;">← Home</span></a>
             </div>
             <div id="ak-step-mode" class="hidden">
                 <p class="mode-subtitle" data-i18n="mode.select">게임 모드를 선택하세요</p>
@@ -550,11 +550,11 @@
         </div>
     </div>
 
-    <script src="lang.js?v=14"></script>
+    <script src="lang.js?v=15"></script>
     <script type="module" src="alkkagi.js?v=9"></script>
     <script src="/adapters/alkkagi.js?v=2"></script>
     <script src="/multiplayer.js?v=9"></script>
-    <script src="/online-room.js?v=1"></script>
+    <script src="/online-room.js?v=2"></script>
     <script type="module">
     setupOnlineRoom({
       gameId: 'alkkagi',
@@ -564,7 +564,7 @@
       initialState: () => ({ variant: window.alkkagiGame.variant }),
     });
     </script>
-    <script src="/fx.js?v=2" defer></script>
+    <script src="/fx.js?v=3" defer></script>
     <script src="/analytics.js?v=1" defer></script>
 </body>
 </html>

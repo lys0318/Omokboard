@@ -8,6 +8,7 @@
     ROOM_NOT_FOUND: 'roomNotFound', WRONG_GAME: 'wrongGame', NOT_YOUR_TURN: 'notYourTurn', CELL_TAKEN: 'cellTaken',
     SEQ_MISMATCH: 'seqMismatch', CREATE_FAILED: 'createFailed', REPLACED: 'replaced',
   };
+  let shareBtn = null; // 방 코드 칸은 페이지에 하나뿐이다
   const rooms = {}; // gameId → 입장 함수. 틱택토 페이지만 둘(일반·얼티밋)이다
 
   // 필수
@@ -36,6 +37,8 @@
     const rematchBtn = $(prefix + 'online-rematch-btn');
     const endgameStatusEl = $(prefix + 'online-endgame-status');
     const joinErrorEl = $(prefix + 'join-code-error');
+    const copyBtn = $('room-copy');
+    const copyLabel = copyBtn.innerHTML;
     const errKeys = { ...ERR, ...errors };
     const setCount = (n) => { if (!onLobby) $('room-count').textContent = `${n} / 2`; };
     let shareLink = '';
@@ -63,6 +66,16 @@
         $('room-code').textContent = code;
         $('room-code-row').classList.remove('hidden');
         setCount(1);
+        if (navigator.share && !shareBtn) { // 휴대폰 공유 창: 카카오톡 등으로 바로 초대
+          shareBtn = document.createElement('button');
+          shareBtn.id = 'room-share';
+          shareBtn.className = 'btn primary';
+          shareBtn.textContent = t('online.share');
+          shareBtn.addEventListener('click', () => {
+            navigator.share({ text: t('online.shareText'), url: shareLink }).catch(() => {}); // 공유 창을 닫아도 오류로 온다
+          });
+          copyBtn.before(shareBtn);
+        }
       },
       onError(code) {
         statusEl.textContent = joinErrorEl.textContent = errKeys[code] ? t('online.err.' + errKeys[code]) : code;
@@ -112,8 +125,16 @@
       if (code.length !== 6) joinErrorEl.textContent = t('online.err.codeLength');
       else location.search = `?room=${code}`;
     });
-    $('room-copy').addEventListener('click', () => {
-      if (shareLink) navigator.clipboard.writeText(shareLink);
+    copyBtn.addEventListener('click', async () => {
+      if (!shareLink) return;
+      try {
+        await navigator.clipboard.writeText(shareLink);
+      } catch { // 앱 안에서 열린 브라우저는 복사를 막기도 한다 → 직접 복사할 수 있게 보여 준다
+        prompt(t('online.copyManual'), shareLink);
+        return;
+      }
+      copyBtn.textContent = t('online.copied');
+      setTimeout(() => { copyBtn.innerHTML = copyLabel; }, 2000);
     });
     $(prefix + 'online-leave-btn').addEventListener('click', leave);
     $(prefix + 'online-leave-mid-btn').addEventListener('click', () => {

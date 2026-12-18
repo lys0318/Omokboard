@@ -153,4 +153,30 @@ if (typeof document !== 'undefined') (() => {
             hidden = now;
         }).observe(ov, { attributes: true, attributeFilter: ['class'] });
     }
+
+    // 5) 휴대폰 상단 메뉴는 옆으로 미는 한 줄이라 뒤쪽 게임이 가려진다 → 지금 게임이 보이는 곳까지 밀어 둔다
+    const nav = document.querySelector('.game-nav'), here = nav?.querySelector('.active');
+    if (here) {
+        // 왼쪽에 고정된 사이트 이름을 뺀 나머지 자리의 가운데로
+        const left = nav.querySelector('.game-nav-brand').getBoundingClientRect().right, right = nav.getBoundingClientRect().right;
+        const b = here.getBoundingClientRect();
+        nav.scrollLeft += b.left + b.width / 2 - (left + right) / 2;
+    }
+
+    // 6) 모드 선택 창이 모두 닫히면 게임 중(.playing). 판이나 버튼이 화면 밖으로 잘려 있으면 게임 영역으로 맞춘다
+    for (const stage of document.querySelectorAll('.game-stage')) {
+        const menus = [...stage.children].filter((el) => el.id.endsWith('-overlay'));
+        const fit = safe(() => {
+            const r = stage.getBoundingClientRect();
+            if (r.top < 0 || r.bottom > window.innerHeight) stage.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth' });
+        });
+        const sync = safe(() => {
+            const playing = menus.every((m) => m.classList.contains('hidden'));
+            if (playing === stage.classList.contains('playing')) return;
+            stage.classList.toggle('playing', playing);
+            if (playing) requestAnimationFrame(fit);
+        });
+        if (!menus.length) stage.addEventListener('pointerdown', fit, { once: true }); // 2048은 모드 선택 없이 바로 시작한다
+        for (const m of menus) new MutationObserver(sync).observe(m, { attributes: true, attributeFilter: ['class'] });
+    }
 })();

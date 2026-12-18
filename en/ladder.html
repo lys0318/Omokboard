@@ -36,28 +36,28 @@
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-    <link rel="stylesheet" href="/style.css?v=19">
+    <link rel="stylesheet" href="/style.css?v=20">
     <!-- Google AdSense -->
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8051681065734198"
      crossorigin="anonymous"></script>
     <style>
         .ladder-stage { position: relative; width: min(92vw, 460px); }
-        .ladder-tops, .ladder-results { position: relative; height: 42px; }
+        .ladder-tops, .ladder-results { position: relative; height: 52px; }
         .ladder-top-btn {
             position: absolute; top: 0; transform: translateX(-50%);
-            width: 34px; height: 34px; border-radius: 50%;
+            width: min(64px, var(--slot) - 6px); height: 44px; border-radius: 22px;
             background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.2);
             color: var(--text-main); font-weight: 800; font-family: inherit; cursor: pointer;
-            text-align: center; font-size: 0.75rem; padding: 0;
+            text-align: center; font-size: 1rem; padding: 0; /* 16px보다 작으면 아이폰이 화면을 확대한다 */
             transition: background 0.15s, transform 0.15s;
         }
         .ladder-top-btn:hover { background: var(--accent-blue); color: var(--on-yellow); }
         .ladder-top-btn.done { background: rgba(255,255,255,0.03); color: var(--text-muted); }
         .ladder-result-input {
             position: absolute; top: 0; transform: translateX(-50%);
-            width: 64px; text-align: center; font-size: 0.75rem; font-family: inherit;
+            width: min(72px, var(--slot) - 6px); height: 44px; text-align: center; font-size: 1rem; font-family: inherit;
             background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.18);
-            border-radius: 6px; padding: 0.4rem 0.2rem; color: var(--text-main);
+            border-radius: 6px; padding: 0; color: var(--text-main);
         }
         .ladder-result-input.landed { border-color: #facc15; box-shadow: 0 0 0 2px rgba(250,204,21,0.4); }
         #ladder-canvas { display: block; width: 100%; height: 280px; border-radius: 0.5rem; background: rgba(255,255,255,0.03); }
@@ -204,7 +204,7 @@
                 <button class="mode-btn" data-n="5"><span class="mode-label">5<span class="ko-only">명</span></span></button>
                 <button class="mode-btn" data-n="6"><span class="mode-label">6<span class="ko-only">명</span></span></button>
             </div>
-            <a href="/en/" class="mode-back-btn" style="margin-top:2.75rem;"><span class="ko-only">← 홈으로</span><span class="en-only" style="display:none;">← Home</span></a>
+            <a href="/en/" class="mode-back-btn"><span class="ko-only">← 홈으로</span><span class="en-only" style="display:none;">← Home</span></a>
         </div>
     </div>
             <div class="status-message" id="ladder-status"><span class="ko-only">빈칸에 입력 후 눌러 결과를 확인하세요</span><span class="en-only" style="display:none;">Fill in a box, then tap it to reveal the result</span></div>
@@ -489,8 +489,8 @@
     <!-- Count Overlay -->
 
     <script src="/lang.js?v=13"></script>
-    <script src="/ladder.js?v=6"></script>
-    <script src="/fx.js?v=2" defer></script>
+    <script src="/ladder.js?v=7"></script>
+    <script src="/fx.js?v=3" defer></script>
     <script src="/analytics.js?v=1" defer></script>
 </body>
 </html>

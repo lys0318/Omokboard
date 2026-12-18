@@ -148,6 +148,10 @@
             'online.err.createFailed': '방 생성에 실패했습니다.',
             'online.err.replaced': '다른 창에서 같은 자리로 접속해 이 창의 연결이 종료되었습니다.',
             'online.err.codeLength': '6자리 코드를 입력하세요.',
+            'online.copied': '복사했습니다 ✓',
+            'online.copyManual': '아래 주소를 길게 눌러 복사하세요.',
+            'online.share': '공유하기',
+            'online.shareText': '같이 게임해요! 링크를 누르면 바로 방에 들어옵니다.',
         },
         en: {
             'nav.omok': 'Omok', 'nav.c4': 'Connect 4', 'nav.reversi': 'Reversi', 'nav.dots': 'Dots & Boxes', 'nav.chess': 'Chess', 'nav.ak': 'Alkkagi', 'nav.ttakji': 'Ttakji',
@@ -296,6 +300,10 @@
             'online.err.createFailed': 'Failed to create the room.',
             'online.err.replaced': 'This tab was disconnected because the same seat connected from another tab.',
             'online.err.codeLength': 'Enter a 6-character code.',
+            'online.copied': 'Copied ✓',
+            'online.copyManual': 'Press and hold the address below to copy it.',
+            'online.share': 'Share',
+            'online.shareText': "Let's play! Tap the link to join my room.",
         }
     };
 
