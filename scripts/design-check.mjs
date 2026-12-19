@@ -130,5 +130,15 @@ for (const g of ['connect4', 'reversi', 'dots']) {
 // 8) 후원 계좌 자리표시가 그대로 배포되지 않게
 check('about.html: 후원 계좌 자리표시가 남음', !read('about.html').includes('[계좌번호]'));
 
+// 9) 한 페이지에서 같은 스크립트를 다른 주소(?v=)로 부르지 않는다: 브라우저가 다른 파일로 보고 두 번 실행해 게임이 두 개 겹쳐 돈다
+for (const f of [...pages, ...readdirSync(new URL('en/', root)).filter((f) => f.endsWith('.html')).map((f) => `en/${f}`)]) {
+  const seen = {};
+  for (const [, url] of read(f).matchAll(/(?:\bsrc=|\bfrom\s+|\bimport\s+)["']([^"']+\.m?js(?:\?[^"']*)?)["']/g)) {
+    const u = new URL(url, `https://omokboard.com/${f}`);
+    (seen[u.origin + u.pathname] ??= new Set()).add(u.search);
+  }
+  for (const [path, v] of Object.entries(seen)) check(`${f}: ${path.split('/').pop()}를 한 주소로 부름`, v.size === 1, [...v].join(' / '));
+}
+
 if (failed) { console.log(`${failed}개 실패`); process.exit(1); }
 console.log('OK');

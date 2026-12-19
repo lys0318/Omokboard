@@ -19,6 +19,7 @@
       const session = {
         gameId, game, adapter, ui, initialState,
         code: null, color: null, seq: 0,
+        awaiting: 0, // 서버 답을 기다리는 요청(던지기·튕기기 등)의 번호. 0이면 없음
         status: 'waiting', ready: {},
         ws: null, attempt: 0, closedByUs: false, graceUntil: 0,
       };
@@ -55,6 +56,11 @@
         if (withSeq) session.seq += 1;
         const msg = withSeq ? { type, seq: session.seq, ...payload } : { type, ...payload };
         try { session.ws.send(JSON.stringify(msg)); } catch { /* no-op */ }
+        // 답이 와야 결과를 아는 요청은 그때까지 잠근다. 두 번 누르면 두 번째가 거절되면서 던지기 전 판으로 되돌아간다
+        if (withSeq && type !== 'move') {
+          session.awaiting = session.seq;
+          adapter.setInputEnabled(game, false);
+        }
       };
 
       // 일부 게임은 연출이 끝난 뒤에 결과 창을 연다. 그 시점에도 재대결 표시를 복구한다.
@@ -139,8 +145,15 @@
     } else if (Object.values(session.ready).some(Boolean)) session.ui.onRematchWait();
   }
 
+  // 방 전체에 온 답. 그 뒤에 보낸 내 행동이 아직 가는 중이면 번호를 되돌리거나 잠금을 풀지 않는다
+  function ack(session, seq) {
+    session.seq = Math.max(session.seq, seq);
+    if (seq >= session.awaiting) session.awaiting = 0;
+  }
+
   function setStatus(session, status, info = {}) {
     session.status = status;
+    session.awaiting = 0;
     clearInterval(session.countdown);
     clearTimeout(session.hidePanel);
     const panel = document.getElementById('room-panel');
@@ -211,11 +224,12 @@
         break;
 
       case 'move':
-        session.seq = msg.seq;
+        ack(session, msg.seq);
         if (msg.result) setStatus(session, 'finished', msg);
         else game.startTimer?.();
-        // 내가 둔 수가 되돌아온 경우엔 이미 화면에 반영돼 있다.
-        if (msg.move?.by === session.color && session.gameId === 'alkkagi') {
+        // 내가 둔 수가 되돌아온 경우엔 이미 화면에 반영돼 있다. 그래도 서버와 어긋났으면 서버 판으로 맞춘다
+        if (msg.move?.by === session.color && (session.gameId === 'alkkagi'
+            || (msg.seq === session.seq && adapter.differs?.(game, { ...msg.move.state, turn: msg.turn })))) {
           adapter.restore(game, { ...msg.move.state, turn: msg.turn });
         }
         if (msg.move && msg.move.by !== session.color) {
@@ -232,7 +246,7 @@
 
       case 'throw':
         // 던지기 연출 뒤 서버가 같은 결과로 판을 갱신한다.
-        session.seq = msg.seq;
+        ack(session, msg.seq);
         adapter.applyThrow?.(game, msg.sticks, msg.turn === session.color);
         updateInput(session);
         break;
@@ -252,6 +266,7 @@
       case 'rejected':
         // 서버가 권위. 받은 상태로 되돌린다.
         session.seq = msg.seq;
+        session.awaiting = 0;
         if (msg.state) adapter.restore(game, { ...msg.state, turn: msg.turn || msg.state.turn });
         else {
           game.resetGame();
@@ -331,7 +346,7 @@
         // 서버가 판정하는 게임 전용 메시지(숫자야구 bb_ready/bb_guess)는 어댑터가 처리한다.
         if (!adapter.onMessage) break;
         if (msg.type === 'bb_guess' && msg.result) setStatus(session, 'finished', msg);
-        if (msg.seq != null) session.seq = msg.seq;
+        if (msg.seq != null) ack(session, msg.seq);
         adapter.onMessage(game, msg, session.color);
         updateInput(session);
     }
@@ -339,7 +354,7 @@
 
   function updateInput(session) {
     const choosingSecret = session.gameId === 'number-baseball' && session.game.phase === 'setup';
-    const myTurn = session.status === 'playing' && (choosingSecret || session.game.currentTurn === session.color);
+    const myTurn = session.status === 'playing' && !session.awaiting && (choosingSecret || session.game.currentTurn === session.color);
     session.adapter.setInputEnabled(session.game, myTurn);
   }
 

@@ -85,7 +85,6 @@ class YutGame extends YutRules {
         this.peekBtn = document.getElementById('yut-peek');
         this.statusEl = document.getElementById('yut-status');
         this.throwBtn = document.getElementById('yut-throw-btn');
-        this.resultsEl = document.getElementById('yut-results');
         this.throwResultEl = document.getElementById('yut-throw-result');
         this.modeOverlay = document.getElementById('yut-mode-overlay');
         this.winOverlay = document.getElementById('yut-win-overlay');
@@ -311,16 +310,7 @@ class YutGame extends YutRules {
 
     // 던진 결과 하나를 반영한다. r이 null이면 낙(멍석 밖): 이 결과는 없고, 윷·모로 생긴 한 번 더도 사라진다
     applyThrowResult(r, opts) {
-        if (r) {
-            this.results.push(r);
-            const bonus = (r.name === '윷' || r.name === '모');
-            this.canThrow = bonus;
-            this.throwResultEl.textContent = (this.en ? this.engName(r.name) : r.name) + ' (' + r.v + ')' + (bonus ? (this.en ? ' — throw again!' : ' — 한 번 더!') : '');
-        } else {
-            this.canThrow = false;
-            this.throwResultEl.textContent = this.en ? 'Out! Off the mat' : '낙! 멍석 밖으로 나갔어요';
-        }
-        this.renderResults();
+        this.addResult(r);
         if (!this.hasAnyMove()) {
             // 움직일 말이 전혀 없음
             if (!this.canThrow) {
@@ -344,6 +334,13 @@ class YutGame extends YutRules {
         this.updateThrowBtn();
         // 말을 고르기 전에도 던진 결과를 저장해 재접속 때 다시 던지지 않는다.
         if (opts?.emit) this.emitOnlineState();
+    }
+
+    addResult(r) {
+        if (r) this.results.push(r);
+        this.canThrow = r?.name === '윷' || r?.name === '모';
+        this.renderResults();
+        if (!r) this.throwResultEl.textContent = this.en ? 'Out! Off the mat' : '낙! 멍석 밖으로 나갔어요';
     }
 
     engName(n){ return ({'도':'Do','개':'Gae','걸':'Geol','윷':'Yut','모':'Mo','빽도':'Backdo'})[n]; }
@@ -395,7 +392,9 @@ class YutGame extends YutRules {
             const t = this.travel(pos, r.v);
             if (t.legal === false) continue; // 대기 말은 빽도를 쓸 수 없음
             const dest = t.pos;
-            const xy = dest === YUT_FINISH ? this.finishPos() : this.nodePos(dest);
+            const xy = dest === YUT_FINISH ? this.finishPos()
+                : dest === YUT_WAIT ? this.waitPos(this.current, this.tokensAt(this.current, YUT_WAIT).length) // 출발점에서 빽도: 대기 자리로
+                : this.nodePos(dest);
             opts.push({ v: r.v, name: r.name, dest, x: xy.x, y: xy.y });
         }
         return opts;
@@ -468,8 +467,8 @@ class YutGame extends YutRules {
         const res = this.executeMove(this.current, tokenIdx, opt.v);
         this.selectedToken = null;
         this.destOptions = [];
-        this.renderResults();
         if (res.captured) this.canThrow = true;
+        this.renderResults();
         this.draw();
         if (this.checkWin()) { this.stopGlow(); this.emitOnlineState(action); return; }
         if (res.dokkaebi) { this.openPouch(res.dest, action); return; }
@@ -633,11 +632,7 @@ class YutGame extends YutRules {
         const throwLoop = () => {
             if (this.canThrow && this.rule === 'dokkaebi') { this.aiFlick(throwLoop); return; }
             if (this.canThrow) {
-                const r = this.rollYut();
-                this.results.push(r);
-                this.canThrow = (r.name === '윷' || r.name === '모');
-                this.throwResultEl.textContent = r.name + ' (' + r.v + ')';
-                this.renderResults();
+                this.addResult(this.rollYut());
                 this.later(throwLoop, 600);
             } else {
                 this.later(() => this.aiMove(), 500);
@@ -669,10 +664,7 @@ class YutGame extends YutRules {
         const w = this.aiAim(this.aiFlickTarget());
         const r = YutFlick.simulate(w.vx, w.vy).result;
         const done = () => {
-            if (r) { this.results.push(r); this.canThrow = r.name === '윷' || r.name === '모'; }
-            else this.canThrow = false;
-            this.throwResultEl.textContent = r ? (this.en ? this.engName(r.name) : r.name) + ' (' + r.v + ')' : (this.en ? 'Out! Off the mat' : '낙! 멍석 밖으로 나갔어요');
-            this.renderResults(); this.updateStatus();
+            this.addResult(r); this.updateStatus();
             this.later(next, 600);
         };
         if (!this.mat) { done(); return; }
@@ -867,10 +859,11 @@ class YutGame extends YutRules {
         this.updateGlow(); this.draw(); this.updateStatus(); this.updateThrowBtn();
     }
 
-    // ─── 결과 칩 (표시 전용) ──────────────────────────────────
+    // 아직 안 쓴 결과를 모두 보여 준다. 마지막에 던진 것만 보여 주면 이미 쓴 결과가 남은 것처럼 보인다
     renderResults() {
-        // 결과 칩은 표시하지 않음 (목적지 마커로 안내)
-        if (this.resultsEl) this.resultsEl.innerHTML = '';
+        const bonus = this.canThrow && ['윷', '모'].includes(this.results.at(-1)?.name);
+        this.throwResultEl.textContent = this.results.map(r => `${this.en ? this.engName(r.name) : r.name} (${r.v})`).join(' · ')
+            + (bonus ? (this.en ? ' — throw again!' : ' — 한 번 더!') : '');
     }
 
     updateThrowBtn() {
@@ -901,12 +894,13 @@ class YutGame extends YutRules {
                 : (this.en ? 'AI is playing…' : 'AI 진행 중…');
             return;
         }
+        const who = this.playerName(this.current);
+        if (!this.canPick()) { this.statusEl.textContent = who + (this.en ? "'s turn" : ' 차례'); return; }
         if (this.phase === 'selectSpot') {
             this.statusEl.textContent = this.pickCard === 'swap' ? (this.en ? 'Pick a mal to swap places with' : '자리를 바꿀 상대 말을 고르세요')
                 : (this.en ? 'Pick a space for the trap' : '함정을 놓을 칸을 고르세요');
             return;
         }
-        const who = this.playerName(this.current);
         if (this.phase === 'selectDest') this.statusEl.textContent = (this.en ? 'Pick a highlighted cell' : '이동할 칸(표시)을 누르세요');
         else if (this.phase === 'selectToken') this.statusEl.textContent = who + (this.en ? ': pick a glowing mal' : ' 차례 — 움직일 말 선택');
         else if (this.canThrow) this.statusEl.textContent = who + (this.rule === 'dokkaebi' ? (this.en ? ': flick onto the mat' : ' 차례 — 멍석에 튕기세요') : (this.en ? ': throw the yut' : ' 차례 — 윷을 던지세요'));
@@ -914,9 +908,12 @@ class YutGame extends YutRules {
     }
 
     // ─── 반짝임 애니메이션 ───────────────────────────────────
+    // 지금 고를 사람이 이 화면 앞에 있는가. AI나 온라인 상대 차례에 고리를 그리면 남의 말을 내가 고르는 것처럼 보인다
+    canPick() {
+        return this.gameMode === 'online' ? YUT_SEAT[this.current] === this.myColor : !(this.gameMode === 'ai' && this.current === 'p2');
+    }
     updateGlow() {
-        const human = !(this.gameMode === 'ai' && this.current === 'p2');
-        if (human && !this.isGameOver && ['selectToken', 'selectDest', 'selectSpot'].includes(this.phase)) this.startGlow();
+        if (this.canPick() && !this.isGameOver && ['selectToken', 'selectDest', 'selectSpot'].includes(this.phase)) this.startGlow();
         else this.stopGlow();
     }
     startGlow() {
@@ -1012,15 +1009,15 @@ class YutGame extends YutRules {
             });
         }
 
-        const human = !(this.gameMode === 'ai' && this.current === 'p2');
+        const human = this.canPick();
+        const ring = (i) => this.players[this.current].tokens[i] === YUT_WAIT ? 0.032 : 0.05; // 대기 말은 작게: 옆 모서리 칸과 겹친다
 
         // 선택 가능한 말 반짝임
         if (human && !this.isGameOver && this.phase === 'selectToken') {
             const a = 0.35 + 0.5 * this.glow;
-            const rr = this.W * (0.05 + 0.012 * this.glow);
             for (const i of this.movableTokens()) {
                 const xy = this.tokenScreenPos(i);
-                ctx.beginPath(); ctx.arc(xy.x, xy.y, rr, 0, Math.PI*2);
+                ctx.beginPath(); ctx.arc(xy.x, xy.y, this.W * ring(i) * (1 + 0.24 * this.glow), 0, Math.PI*2);
                 ctx.strokeStyle = `rgba(250,204,21,${a})`; ctx.lineWidth = 3; ctx.stroke();
             }
         }
@@ -1038,7 +1035,7 @@ class YutGame extends YutRules {
         // 선택된 말 + 목적지 표시
         if (human && !this.isGameOver && this.phase === 'selectDest' && this.selectedToken != null) {
             const sxy = this.tokenScreenPos(this.selectedToken);
-            ctx.beginPath(); ctx.arc(sxy.x, sxy.y, this.W*0.05, 0, Math.PI*2);
+            ctx.beginPath(); ctx.arc(sxy.x, sxy.y, this.W * ring(this.selectedToken), 0, Math.PI*2);
             ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3.5; ctx.stroke();
             for (const opt of this.destOptions) {
                 const a = 0.45 + 0.45 * this.glow;

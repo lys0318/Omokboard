@@ -24,11 +24,7 @@ import { YUT_KEYS, YUT_KEY_OF, YUT_WAIT } from '../yut-rules.mjs';
     game.order = state.seats && state.seats.length ? state.seats.map((s) => YUT_KEY_OF[s]) : ['p1', 'p2'];
     game.results = (state.results || []).map((r) => ({ ...r }));
     game.canThrow = state.canThrow;
-    const last = game.results.at(-1);
-    const bonus = game.canThrow && (last?.name === '윷' || last?.name === '모');
-    game.throwResultEl.textContent = last
-      ? (game.en ? game.engName(last.name) : last.name) + ' (' + last.v + ')' + (bonus ? (game.en ? ' — throw again!' : ' — 한 번 더!') : '')
-      : '';
+    game.renderResults();
     game.phase = state.phase;
     // state.turn은 multiplayer.js가 서버 turn(좌석 이름)으로 덮어써서 넘긴다.
     game.current = YUT_KEY_OF[state.turn] || game.order[0];
@@ -49,6 +45,12 @@ import { YUT_KEYS, YUT_KEY_OF, YUT_WAIT } from '../yut-rules.mjs';
     id: 'yut',
 
     restore: applyState,
+
+    // 내 화면의 판이 서버 판과 다른가(multiplayer.js가 내 행동의 답을 받았을 때 확인한다)
+    differs(game, state) {
+      return JSON.stringify([game.players, game.results, game.canThrow, game.traps, game.currentTurn])
+        !== JSON.stringify([state.players, state.results, state.canThrow, state.traps, state.turn]);
+    },
 
     applyMove(game, move) {
       applyState(game, move.state);
