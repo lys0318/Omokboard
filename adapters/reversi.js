@@ -11,6 +11,7 @@
       if (!state) return;
       game.board = state.board.map((row) => row.slice());
       game.currentTurn = state.turn;
+      game.lastMove = null; // 서버 상태에는 마지막 수가 없다
       game.updateUI();
       game.draw();
     },

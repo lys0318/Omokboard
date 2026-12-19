@@ -312,6 +312,15 @@ h1 {
     background: radial-gradient(circle at 30% 30%, #fff, var(--stone-white-edge));
 }
 
+/* 방금 둔 돌 */
+.stone.last::after {
+    content: '';
+    position: absolute;
+    inset: 33%;
+    border-radius: 50%;
+    background: #ef4444;
+}
+
 /* Winning indicator */
 .stone.winning {
     animation: winPulse 1.5s infinite alternate;
@@ -457,6 +466,12 @@ h1 {
     color: var(--text-muted);
     margin-bottom: 2rem;
 }
+
+/* 온라인에서 "다시 하기"를 숨기면 "설정 바꾸기"도 함께 숨긴다 */
+.btn.hidden + .change-settings { display: none; }
+.change-settings { display: block; margin: 1rem auto 0; }
+.back-to-game { margin-bottom: 1.1rem; }
+.mode-title:has(+ .back-to-game:not(.hidden)) { display: none; } /* 버튼 자리만큼 창이 길어지지 않게: 같은 제목이 페이지 위에 있다 */
 
 #room-code { font-family: var(--font-display); font-weight: 400; }
 

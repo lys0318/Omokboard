@@ -157,7 +157,7 @@ class YutGame extends YutRules {
         document.getElementById('yut-diff-back').addEventListener('click', () => { window.location.href='index.html'; });
         document.getElementById('yut-reset-btn').addEventListener('click', () => this.showModeScreen());
         document.getElementById('yut-modal-reset').addEventListener('click', () => {
-            this.winOverlay.classList.add('hidden'); this.showModeScreen();
+            this.winOverlay.classList.add('hidden'); this.startGame(this.gameMode, this.difficulty, this.playerCount);
         });
     }
 
@@ -166,6 +166,13 @@ class YutGame extends YutRules {
         this.modeOverlay.classList.remove('hidden');
         document.getElementById('yut-step-rule')?.classList.remove('hidden');
         for (const s of ['mode', 'diff', 'count', 'online', 'online-join']) document.getElementById(`yut-step-${s}`)?.classList.add('hidden');
+    }
+
+    // 모드 창에서 하던 판으로 돌아올 때(replay.js)
+    resumeGame() {
+        this.updateThrowBtn();
+        this.updateStatus();
+        this.updateGlow();
     }
 
     // count: 같은 기기 인원(2~4). AI 대전은 늘 1대1, 온라인은 방의 자리 목록(setupOnline)을 따른다.

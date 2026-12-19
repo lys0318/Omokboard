@@ -36,7 +36,7 @@ class Minesweeper {
         document.getElementById('mine-reset-btn').addEventListener('click', () => this.showModeScreen());
         document.getElementById('mine-modal-reset').addEventListener('click', () => {
             this.winOverlay.classList.add('hidden');
-            this.showModeScreen();
+            this.startGame(this.difficulty);
         });
         this.flagBtn.addEventListener('click', () => {
             this.flagMode = !this.flagMode;
@@ -49,8 +49,17 @@ class Minesweeper {
         this.modeOverlay.classList.remove('hidden');
     }
 
+    // 모드 창에서 하던 판으로 돌아올 때(replay.js)
+    resumeGame() { if (!this.firstClick && !this.isGameOver) this.runClock(); }
+
+    runClock() {
+        clearInterval(this.timerId);
+        this.timerId = setInterval(() => { this.timer++; this.updateStatus(); }, 1000);
+    }
+
     startGame(difficulty) {
         const d = this.DIFF[difficulty];
+        this.difficulty = difficulty;
         this.n = d.n;
         this.mines = d.mines;
         this.modeOverlay.classList.add('hidden');
@@ -120,7 +129,7 @@ class Minesweeper {
         if (this.firstClick) {
             this.placeMines(i);
             this.firstClick = false;
-            this.timerId = setInterval(() => { this.timer++; this.updateStatus(); }, 1000);
+            this.runClock();
         }
 
         if (cell.mine) {

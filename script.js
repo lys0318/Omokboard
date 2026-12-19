@@ -162,7 +162,7 @@ class OmokGame {
         this.resetBtn.addEventListener('click', () => this.showModeScreen());
         this.modalResetBtn.addEventListener('click', () => {
             this.winOverlay.classList.add('hidden');
-            this.showModeScreen();
+            this.startGame(this.gameMode, this.difficulty);
         });
 
         // 모드 버튼은 onclick 속성으로도 처리 (bindEvents 백업)
@@ -173,6 +173,11 @@ class OmokGame {
         this.modeOverlay.classList.remove('hidden');
         document.getElementById('step-mode').classList.remove('hidden');
         document.getElementById('step-difficulty').classList.add('hidden');
+    }
+
+    // 모드 창에서 하던 판으로 돌아올 때(replay.js): 남은 시간부터 이어 간다
+    resumeGame() {
+        this.startTimer(Date.now() + this.timeLeft * 1000);
     }
 
     startGame(mode, difficulty = 'normal') {
@@ -237,6 +242,7 @@ class OmokGame {
         clearInterval(this.timerInterval);
         this.timeLeft = deadline ? Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) : 30;
         this.updateTimerDisplay();
+        if (!this.modeOverlay.classList.contains('hidden')) return; // 모드 창을 열어 둔 동안은 시간이 흐르지 않는다
 
         this.timerInterval = setInterval(() => {
             this.timeLeft = Math.max(0, this.timeLeft - 1);
@@ -282,7 +288,8 @@ class OmokGame {
         const cell = document.querySelector(`.cell[data-row="${row}"][data-col="${col}"]`);
         cell.classList.add('has-stone');
         const stone = document.createElement('div');
-        stone.className = `stone ${this.currentTurn}`;
+        this.boardElement.querySelector('.stone.last')?.classList.remove('last');
+        stone.className = `stone ${this.currentTurn} last`;
         cell.appendChild(stone);
 
         // 승패 판정 전에 호출한다. 승리 시 아래에서 return 하므로 마지막 수도 전송돼야 한다.

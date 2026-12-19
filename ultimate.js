@@ -77,7 +77,7 @@ class UltimateTTT {
         });
         document.getElementById('uttt-reset-btn').addEventListener('click', () => window.tttHub.showVariant());
         document.getElementById('uttt-modal-reset').addEventListener('click', () => {
-            this.winOverlay.classList.add('hidden'); window.tttHub.showVariant();
+            this.winOverlay.classList.add('hidden'); this.startGame(this.gameMode, this.difficulty);
         });
     }
 
@@ -86,6 +86,9 @@ class UltimateTTT {
         document.getElementById('uttt-step-mode').classList.remove('hidden');
         document.getElementById('uttt-step-diff').classList.add('hidden');
     }
+
+    // 모드 창에서 하던 판으로 돌아올 때(replay.js)
+    resumeGame() { window.tttHub.showGame('ultimate'); }
 
     startGame(mode, difficulty = 'hard') {
         this.gameMode = mode; this.difficulty = difficulty;

@@ -64,14 +64,11 @@ class TtakjiGame {
         }
     }
 
+    // 판은 새로 시작할 때(startGame) 지운다. 여기서 지우면 하던 판으로 돌아갈 수 없다
     showModeScreen() {
-        this.clear();
-        this.mode = null;
         this.$('tj-win-overlay').classList.add('hidden');
         this.$('tj-mode-overlay').classList.remove('hidden');
         this.showStep('tj-step-mode');
-        this.draw();
-        this.render();
     }
 
     startGame(mode) {
@@ -474,9 +471,8 @@ class TtakjiGame {
         for (const d of ['easy', 'normal', 'hard']) on(`tj-${d}-btn`, () => { this.difficulty = d; this.startGame('ai'); });
         on('tj-diff-back', () => this.showStep('tj-step-mode'));
         on('tj-hit-btn', () => this.press());
-        // 재시작·다시 하기: 다른 게임과 같이 모드 선택 화면으로
         on('tj-reset-btn', () => this.showModeScreen());
-        on('tj-modal-reset', () => this.showModeScreen());
+        on('tj-modal-reset', () => this.startGame(this.mode));
 
         this.canvas.addEventListener('pointerdown', (e) => {
             const r = this.canvas.getBoundingClientRect();

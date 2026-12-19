@@ -114,15 +114,16 @@ class BaseballGame {
         }
     }
 
+    // 판은 새로 시작할 때(startGame) 지운다. 여기서 지우면 하던 판으로 돌아갈 수 없다
     showModeScreen() {
-        this.clear(); // 진행 중이던 AI 차례 타이머도 멈춘다
-        this.mode = null;
         this.pendingMode = null;
         this.$('bb-win-overlay').classList.add('hidden');
         this.$('bb-mode-overlay').classList.remove('hidden');
         this.showStep('bb-step-mode');
-        this.render();
     }
+
+    // 모드 창에서 하던 판으로 돌아올 때(replay.js): 자릿수를 눌러 봤으면 칸 수를 되돌려 그린다
+    resumeGame() { this.render(); }
 
     startGame(mode) {
         this.clear();
@@ -217,10 +218,10 @@ class BaseballGame {
             this.aiTimer = null;
             if (this.mode !== 'ai' || this.turn !== 'opp') return;
             const past = this.history.filter((h) => h.side === 'opp');
-            const g = BaseballCore.aiGuess(this.difficulty, this.digits, past);
+            const g = BaseballCore.aiGuess(this.difficulty, this.mySecret.length, past);
             const res = BaseballCore.score(this.mySecret, g);
             this.history.push({ side: 'opp', guess: g, ...res });
-            this.advance('opp', res.strikes === this.digits);
+            this.advance('opp', res.strikes === this.mySecret.length);
         }, 800);
     }
 
@@ -380,9 +381,8 @@ class BaseballGame {
         on('bb-digits-back', () => this.showStep(this.pendingMode === 'online' ? 'bb-step-online' : 'bb-step-mode'));
         on('bb-diff-back', () => this.showStep('bb-step-digits'));
         on('bb-ok', () => this.confirm());
-        // 재시작·다시 하기: 다른 게임과 같이 모드 선택 화면(게임 유형 → 자릿수 → 난이도)으로 돌아간다
         on('bb-reset-btn', () => this.showModeScreen());
-        on('bb-modal-reset', () => this.showModeScreen());
+        on('bb-modal-reset', () => this.startGame(this.mode));
 
         document.addEventListener('keydown', (e) => {
             // 모드 선택·온라인 대기·결과 창이 떠 있으면 키보드로 숫자를 보내지 않는다

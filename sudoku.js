@@ -78,7 +78,7 @@ class Sudoku {
         document.getElementById('sudoku-reset-btn').addEventListener('click', () => this.showModeScreen());
         document.getElementById('sudoku-modal-reset').addEventListener('click', () => {
             this.winOverlay.classList.add('hidden');
-            this.showModeScreen();
+            this.startGame(this.difficulty); // 오늘의 퍼즐을 풀었으면 같은 난이도의 새 퍼즐
         });
         document.addEventListener('keydown', (e) => {
             if (this.modeOverlay && !this.modeOverlay.classList.contains('hidden')) return;
@@ -92,6 +92,19 @@ class Sudoku {
         this.modeOverlay.classList.remove('hidden');
         document.getElementById('sudoku-step-mode').classList.remove('hidden');
         document.getElementById('sudoku-step-diff').classList.add('hidden');
+    }
+
+    // 모드 창에서 하던 판으로 돌아올 때(replay.js)
+    resumeGame() {
+        this.runClock();
+        this.updateStatus();
+    }
+
+    runClock() {
+        clearInterval(this.timerId);
+        if (this.mode === 'solo' && !this.isGameOver) {
+            this.timerId = setInterval(() => { this.timer++; this.updateStatus(); }, 1000);
+        }
     }
 
     chooseMode(mode, vsAI) {
@@ -130,11 +143,8 @@ class Sudoku {
         this.isAIThinking = false;
         this.current = 'p1';
         this.scores = { p1: 0, p2: 0 };
-        clearInterval(this.timerId);
         this.timer = 0;
-        if (this.mode === 'solo') {
-            this.timerId = setInterval(() => { this.timer++; this.updateStatus(); }, 1000);
-        }
+        this.runClock();
         this.render();
         this.updateStatus();
     }

@@ -116,7 +116,7 @@ class ReversiGame {
         document.getElementById('rev-restart-btn').addEventListener('click', () => this.showModeScreen());
         document.getElementById('rev-modal-reset').addEventListener('click', () => {
             this.winOverlay.classList.add('hidden');
-            this.showModeScreen();
+            this.startGame(this.gameMode, this.difficulty);
         });
     }
 
@@ -144,6 +144,7 @@ class ReversiGame {
         this.isGameOver = false;
         this.isAIThinking = false;
         this.hoverMove = null;
+        this.lastMove = null;
         this.passMessage = '';
         this.updateUI();
         this.draw();
@@ -207,6 +208,7 @@ class ReversiGame {
         });
         this.passMessage = '';
         this.hoverMove = null;
+        this.lastMove = { r: row, c: col };
         this.afterMove(row, col, opts);
     }
 
@@ -514,6 +516,12 @@ class ReversiGame {
                 ctx.arc(x, y, radius, 0, Math.PI * 2);
                 ctx.fill();
                 ctx.restore();
+                if (this.lastMove?.r === r && this.lastMove.c === c) { // 방금 둔 돌
+                    ctx.fillStyle = '#ef4444';
+                    ctx.beginPath();
+                    ctx.arc(x, y, radius * 0.28, 0, Math.PI * 2);
+                    ctx.fill();
+                }
             }
         }
     }

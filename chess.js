@@ -55,7 +55,7 @@ class ChessGame {
         document.getElementById('chess-restart-btn').addEventListener('click', () => this.showModeScreen());
         document.getElementById('chess-modal-reset').addEventListener('click', () => {
             this.winOverlay.classList.add('hidden');
-            this.showModeScreen();
+            this.startGame(this.gameMode, this.difficulty);
         });
     }
 

@@ -68,7 +68,7 @@ class TicTacToe {
         document.getElementById('ttt-reset-btn').addEventListener('click', () => window.tttHub.showVariant());
         document.getElementById('ttt-modal-reset').addEventListener('click', () => {
             this.winOverlay.classList.add('hidden');
-            window.tttHub.showVariant();
+            this.startGame(this.gameMode, this.difficulty);
         });
     }
 
@@ -77,6 +77,9 @@ class TicTacToe {
         document.getElementById('ttt-step-mode').classList.remove('hidden');
         document.getElementById('ttt-step-diff').classList.add('hidden');
     }
+
+    // 모드 창에서 하던 판으로 돌아올 때(replay.js)
+    resumeGame() { window.tttHub.showGame('classic'); }
 
     startGame(mode, difficulty = 'hard') {
         this.gameMode = mode;

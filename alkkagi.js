@@ -225,7 +225,7 @@ class AlkkagiGame extends AlkkagiPhysics {
         document.getElementById('ak-reset-btn').addEventListener('click', () => this.showModeScreen());
         document.getElementById('ak-modal-reset').addEventListener('click', () => {
             this.winOverlay.classList.add('hidden');
-            this.showModeScreen();
+            this.startGame(this.gameMode, this.difficulty);
         });
     }
 

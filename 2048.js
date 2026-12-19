@@ -33,7 +33,10 @@ class Game2048 {
     }
 
     bindEvents() {
-        document.getElementById('g2048-reset-btn').addEventListener('click', () => this.newGame());
+        document.getElementById('g2048-reset-btn').addEventListener('click', () => {
+            if (this.score > 0 && !this.over && !confirm(this.en ? 'Your current game will be lost. Start over?' : '하던 판이 사라집니다. 처음부터 다시 할까요?')) return;
+            this.newGame();
+        });
         document.getElementById('g2048-continue-btn').addEventListener('click', () => {
             this.continued = true;
             this.winOverlay.classList.add('hidden');

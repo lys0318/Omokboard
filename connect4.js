@@ -106,7 +106,7 @@ class Connect4 {
         document.getElementById('c4-restart-btn').addEventListener('click', () => this.showModeScreen());
         document.getElementById('c4-modal-reset').addEventListener('click', () => {
             this.winOverlay.classList.add('hidden');
-            this.showModeScreen();
+            this.startGame(this.gameMode, this.difficulty);
         });
     }
 
@@ -130,6 +130,7 @@ class Connect4 {
         this.isGameOver   = false;
         this.isAIThinking = false;
         this.hoverPos     = null;
+        this.lastMove     = null;
         this.winLine      = null;
         this.updateStatus();
         this.updateHighlight();
@@ -139,6 +140,7 @@ class Connect4 {
     placePiece(row, col, opts) {
         if (this.board[row][col]) return;
         this.board[row][col] = this.turnColor;
+        this.lastMove = { row, col };
 
         if (!opts?.remote && this.hooks.afterMove) {
             this.hooks.afterMove({ row, col });
@@ -526,6 +528,11 @@ class Connect4 {
                 ctx.fillStyle = sh;
                 ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2); ctx.fill();
                 ctx.restore();
+
+                if (this.lastMove?.row === row && this.lastMove.col === col) { // 방금 둔 돌
+                    ctx.fillStyle = '#1c1410';
+                    ctx.beginPath(); ctx.arc(x, y, r*0.34, 0, Math.PI*2); ctx.fill();
+                }
 
                 if (isWin) {
                     ctx.save();

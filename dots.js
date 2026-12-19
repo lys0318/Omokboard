@@ -52,6 +52,7 @@ class DotsGame {
         this.isGameOver = false;
         this.isAIThinking = false;
         this.hoverLine = null;
+        this.lastLine = null;
         this.updateUI();
         if (this.ctx && this.W) this.draw();
     }
@@ -112,7 +113,7 @@ class DotsGame {
         document.getElementById('dots-restart-btn').addEventListener('click', () => this.showModeScreen());
         document.getElementById('dots-modal-reset').addEventListener('click', () => {
             this.winOverlay.classList.add('hidden');
-            this.showModeScreen();
+            this.startGame(this.gameMode, this.difficulty);
         });
     }
 
@@ -227,6 +228,7 @@ class DotsGame {
         if (!line || this.isLineTaken(line) || this.isGameOver) return false;
 
         this.setLine(line, this.turnColor);
+        this.lastLine = line;
         const completed = [];
         for (const box of this.adjacentBoxes(line)) {
             if (!this.boxes[box.r][box.c] && this.countBoxSides(box.r, box.c) === 4) {
@@ -588,13 +590,13 @@ class DotsGame {
         const ctx = this.ctx;
         ctx.lineCap = 'round';
 
-        const drawLine = (line, owner, alpha = 1) => {
+        const drawLine = (line, owner, alpha = 1, core = false) => {
             const a = this.point(line.r, line.c);
             const b = line.type === 'h' ? this.point(line.r, line.c + 1) : this.point(line.r + 1, line.c);
             ctx.save();
             ctx.globalAlpha = alpha;
-            ctx.strokeStyle = owner === 'red' ? '#dc2626' : owner === 'blue' ? '#2563eb' : 'rgba(92,55,24,0.38)';
-            ctx.lineWidth = owner ? Math.max(8, this.cellSize * 0.14) : Math.max(3, this.cellSize * 0.05);
+            ctx.strokeStyle = core ? '#fff7d6' : owner === 'red' ? '#dc2626' : owner === 'blue' ? '#2563eb' : 'rgba(92,55,24,0.38)';
+            ctx.lineWidth = core ? Math.max(3, this.cellSize * 0.05) : owner ? Math.max(8, this.cellSize * 0.14) : Math.max(3, this.cellSize * 0.05);
             ctx.beginPath();
             ctx.moveTo(a.x, a.y);
             ctx.lineTo(b.x, b.y);
@@ -612,6 +614,7 @@ class DotsGame {
                 drawLine({ type: 'v', r, c }, this.vLines[r][c]);
             }
         }
+        if (this.lastLine) drawLine(this.lastLine, null, 1, true); // 방금 그은 선: 가운데 밝은 심
         if (this.hoverLine && !this.isLineTaken(this.hoverLine)) {
             drawLine(this.hoverLine, this.turnColor, 0.48);
         }

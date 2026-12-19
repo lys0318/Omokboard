@@ -16,6 +16,7 @@
       game.scores = { ...state.scores };
       // state.turn은 multiplayer.js가 서버 turn('black'/'white')으로 덮어써서 넘긴다.
       game.turnColor = state.turn === 'black' ? 'red' : 'blue';
+      game.lastLine = null; // 서버 상태에는 마지막 수가 없다
       game.updateUI();
       game.draw();
     },

@@ -35,7 +35,7 @@
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-    <link rel="stylesheet" href="style.css?v=20">
+    <link rel="stylesheet" href="style.css?v=21">
     <!-- Google AdSense -->
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8051681065734198"
      crossorigin="anonymous"></script>
@@ -731,8 +731,8 @@
     </div>
 
     <script src="lang.js?v=15"></script>
-    <script src="tictactoe.js?v=4"></script>
-    <script src="ultimate.js?v=4"></script>
+    <script src="tictactoe.js?v=5"></script>
+    <script src="ultimate.js?v=5"></script>
     <script src="/adapters/tictactoe.js?v=2"></script>
     <script src="/adapters/ultimate.js?v=2"></script>
     <script src="/multiplayer.js?v=9"></script>
@@ -767,23 +767,21 @@
                 document.getElementById('ttt-win-overlay').classList.add('hidden');
                 document.getElementById('uttt-win-overlay').classList.add('hidden');
             },
-            pickVariant(v) {
+            showGame(v) {
                 document.getElementById('variant-overlay').classList.add('hidden');
-                const classic = document.getElementById('ttt-classic');
-                const ultimate = document.getElementById('ttt-ultimate');
-                if (v === 'classic') {
-                    classic.classList.remove('hidden'); ultimate.classList.add('hidden');
-                    window.tttGame.showModeScreen();
-                } else {
-                    ultimate.classList.remove('hidden'); classic.classList.add('hidden');
-                    window.uttGame.showModeScreen();
-                }
+                document.getElementById('ttt-classic').classList.toggle('hidden', v !== 'classic');
+                document.getElementById('ttt-ultimate').classList.toggle('hidden', v !== 'ultimate');
+            },
+            pickVariant(v) {
+                this.showGame(v);
+                (v === 'classic' ? window.tttGame : window.uttGame).showModeScreen();
             }
         };
         document.getElementById('variant-classic').addEventListener('click', () => window.tttHub.pickVariant('classic'));
         document.getElementById('variant-ultimate').addEventListener('click', () => window.tttHub.pickVariant('ultimate'));
         document.querySelectorAll('.to-variant').forEach(b => b.addEventListener('click', () => window.tttHub.showVariant()));
     </script>
+    <script src="/replay.js?v=1" defer></script>
     <script src="/fx.js?v=3" defer></script>
     <script src="/analytics.js?v=1" defer></script>
 </body>
