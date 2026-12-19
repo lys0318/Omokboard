@@ -444,5 +444,12 @@ const dkGame = (order, traps, tokens) => {
   check(g.infoEls.p2.textContent === 'AI 4/4', `이긴 뒤 점수판: ${g.infoEls.p2.textContent}`);
 }
 
+{ // 윷으로 말이 나가고 빽도만 남았는데 나머지 말이 모두 대기 중이면: 서버도 차례를 넘긴다(브라우저 쪽은 resume-check)
+  const before = { rule: 'basic', canThrow: false, results: [{ v: 4, name: '윷' }, { v: -1, name: '빽도' }],
+    players: Object.fromEntries(['p1', 'p2', 'p3', 'p4'].map((k) => [k, { tokens: [k === 'p1' ? 17 : W, W, W, W], done: 0, shieldNode: null }])) };
+  const { move } = play(before, 'black', { tokenIndex: 0, value: 4 }, null, null, { black: {}, white: {} });
+  check(move.nextTurn === 'white' && move.state.canThrow && !move.state.results.length, `빽도만 남은 뒤 서버 차례: ${move.nextTurn} ${JSON.stringify(move.state.results)}`);
+}
+
 if (failed) { console.error(`${failed}개 실패`); process.exit(1); }
 console.log('OK: 윷놀이 엔진 2~4인 규칙');

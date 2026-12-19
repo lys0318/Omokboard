@@ -248,6 +248,25 @@ class AlkkagiGame extends AlkkagiPhysics {
         this.reset();
     }
 
+    // 이어하기(replay.js). 시작하지 않았거나 온라인이면 undefined, 끝난 판이면 null.
+    // 물리 계산에 무작위가 없어서, 구르는 중에 저장해도 이어서 굴리면 같은 결과가 된다
+    saveState() {
+        if (!this.marbles.length || this.gameMode === 'online') return undefined;
+        if (this.isGameOver) return null;
+        return { variant: this.variant, gameMode: this.gameMode, difficulty: this.difficulty, turn: this.currentTurn,
+            isSimulating: this.isSimulating, obstacles: this.obstacles, marbles: this.marbles };
+    }
+
+    loadState(s) {
+        this.variant = s.variant;
+        this.startGame(s.gameMode, s.difficulty);
+        window.OmokboardAdapters.alkkagi.restore(this, s);
+        if (s.isSimulating) {
+            this.isSimulating = true;
+            this.runPhysics();
+        } else if (this.gameMode === 'ai' && this.turnColor === 'blue') this.scheduleAIShot();
+    }
+
     // ─── Physics ─────────────────────────────────────────────
 
     // shotInfo: {marbleIndex,vx,vy} — 훅으로 상대에게 보낼 발사 정보(로컬 발사일 때만).
@@ -274,12 +293,7 @@ class AlkkagiGame extends AlkkagiPhysics {
                     this.turnColor = this.turnColor === 'red' ? 'blue' : 'red';
                     this.updateStatus();
                     this.updateHighlight();
-                    if (this.gameMode === 'ai' && this.turnColor === 'blue') {
-                        this.isAIThinking = true;
-                        this.updateStatus();
-                        const delay = this.difficulty === 'easy' ? 900 : this.difficulty === 'hard' ? 200 : 500;
-                        setTimeout(() => this.executeAIShot(), delay);
-                    }
+                    if (this.gameMode === 'ai' && this.turnColor === 'blue') this.scheduleAIShot();
                 }
                 this.draw();
 
@@ -297,6 +311,13 @@ class AlkkagiGame extends AlkkagiPhysics {
     }
 
     // ─── AI ──────────────────────────────────────────────────
+
+    scheduleAIShot() {
+        this.isAIThinking = true;
+        this.updateStatus();
+        const delay = this.difficulty === 'easy' ? 900 : this.difficulty === 'hard' ? 200 : 500;
+        setTimeout(() => this.executeAIShot(), delay);
+    }
 
     executeAIShot() {
         if (this.isGameOver) { this.isAIThinking = false; return; }

@@ -62,6 +62,8 @@ class YutGame extends YutRules {
         this.phase = 'throw';       // 'throw' | 'selectToken' | 'selectDest' | 'pouch' | 'selectSpot'
         this.view = 'board';        // 'board' | 'mat'(도깨비 윷 멍석)
         this.pouch = null;          // 도깨비 주머니를 여는 칸(카드를 기다리는 중)
+        this.card = null;           // 주머니에서 뽑혀 효과를 기다리는 카드
+        this.flick = null;          // 결과는 정해졌고 멍석에 재생 중인 튕기기 { result }
         this.drawPending = false;   // 온라인: 카드를 요청하고 기다리는 중
         this.spotOptions = [];      // 카드로 고를 수 있는 칸(자리 바꾸기 대상·함정 놓을 칸)
         this.pickCard = null;       // 칸을 고르는 중인 카드
@@ -175,6 +177,27 @@ class YutGame extends YutRules {
         this.updateGlow();
     }
 
+    // 이어하기(replay.js). 시작하지 않았거나 온라인이면 undefined, 끝난 판이면 null.
+    // 이미 나온 윷·튕기기·카드도 저장한다: 새로고침으로 다시 던질 수 없다
+    saveState() {
+        if (!this.gameNo || this.gameMode === 'online') return undefined;
+        if (this.isGameOver) return null;
+        const phase = { selectDest: 'selectToken', selectSpot: 'pouch' }[this.phase] ?? this.phase; // 고르던 말·칸은 다시 고른다
+        return { gameMode: this.gameMode, difficulty: this.difficulty, rule: this.rule, seats: this.order.map(k => YUT_SEAT[k]),
+            turn: YUT_SEAT[this.current], players: this.players, nodes: this.nodes, traps: this.traps, results: this.results,
+            canThrow: this.canThrow, phase, pouch: this.pouch, card: this.card, flick: this.flick };
+    }
+
+    loadState(s) {
+        this.rule = s.rule;
+        this.startGame(s.gameMode, s.difficulty, s.seats.length);
+        window.OmokboardAdapters.yut.restore(this, s);
+        if (s.pouch != null) this.applyServerCard(s.card, true);
+        else if (s.flick) this.applyThrowResult(s.flick.result);
+        else if (this.gameMode === 'ai' && this.current === 'p2') this.later(() => this.aiTurn(), 700);
+        else if (!this.canThrow && !this.hasAnyMove()) this.later(() => this.endTurn(), 900);
+    }
+
     // count: 같은 기기 인원(2~4). AI 대전은 늘 1대1, 온라인은 방의 자리 목록(setupOnline)을 따른다.
     startGame(mode, diff, count = 2) {
         // 'online'도 그대로 보존해야 온라인 전용 분기(입력 잠금·훅)가 걸린다.
@@ -256,7 +279,8 @@ class YutGame extends YutRules {
         if (this.isGameOver) return;
         // 재생 중에 새 판 상태가 오면(clearDokkaebi) 이 결과는 버린다 — 상태가 이미 그 뒤를 담고 있다
         const id = this.flickSeq = (this.flickSeq || 0) + 1;
-        const finish = () => { if (id !== this.flickSeq) return; this.busy = false; this.applyThrowResult(result, { emit: mine }); };
+        this.flick = { result };
+        const finish = () => { if (id !== this.flickSeq) return; this.flick = null; this.busy = false; this.applyThrowResult(result, { emit: mine }); };
         if (!this.mat) { finish(); return; }
         this.busy = true;
         if (this.view !== 'mat') this.mat.open({ interactive: false });
@@ -478,6 +502,7 @@ class YutGame extends YutRules {
     // 뽑힌 카드: 모두에게 배너를 띄우고, 뽑은 사람만 효과를 낸다(상태는 그 사람이 move로 보낸다)
     // drawPending은 효과를 낼 때(finishCard)까지 켜 둔다: 그 사이 resumePouch가 또 요청하지 않게
     applyServerCard(card, mine) {
+        this.card = card;
         this.showCardBanner(card);
         if (mine) this.later(() => this.resolveCard(card), 900);
     }
@@ -522,7 +547,7 @@ class YutGame extends YutRules {
         this.spotSkipBtn?.classList.add('hidden');
         this.spotOptions = []; this.pickCard = null;
         this.applyCard(card, key, node, choice);
-        this.pouch = null; this.drawPending = false;
+        this.pouch = null; this.card = null; this.drawPending = false;
         const aiTurn = this.gameMode === 'ai' && key === 'p2';
         if (!aiTurn) this.busy = false;
         this.draw();
@@ -537,12 +562,12 @@ class YutGame extends YutRules {
         this.flickSeq = (this.flickSeq || 0) + 1; // 재생 중인 튕김 결과를 무효로
         if (this.view === 'mat') this.mat?.close();
         this.view = 'board';
-        this.pouch = null; this.drawPending = false; this.spotOptions = []; this.pickCard = null;
+        this.pouch = null; this.card = null; this.flick = null; this.drawPending = false; this.spotOptions = []; this.pickCard = null;
         this.spotSkipBtn?.classList.add('hidden');
     }
 
     afterMovePhase() {
-        if (this.results.length) { this.phase = 'selectToken'; }
+        if (this.hasAnyMove()) { this.phase = 'selectToken'; } // 빽도만 남고 물릴 말이 없으면 차례를 넘긴다(서버와 같다)
         else if (this.canThrow) { this.phase = 'throw'; }
         else { this.endTurn(); return; }
         this.updateGlow();

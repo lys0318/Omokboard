@@ -67,7 +67,6 @@ export function play(state, turn, move, pending, held, players) {
     const roll = pending.type === 'throw' ? game.rollYut(pending.sticks) : pending.result;
     if (roll) game.results.push(roll);
     game.canThrow = roll?.v === 4 || roll?.v === 5;
-    if (!game.hasAnyMove() && !game.canThrow) game.results = [];
   } else if (state.pouch != null) {
     if (!held || !game.tokensAt(current, state.pouch).length) return bad;
     const choice = move.choice ?? null;
@@ -87,6 +86,8 @@ export function play(state, turn, move, pending, held, players) {
     if (step.dokkaebi) pouch = step.dest;
   }
   const finished = me.done >= 4;
+  // 남은 결과로 옮길 말이 없으면 버리고 차례를 넘긴다(던진 직후든, 말을 옮겨 빽도만 남았든)
+  if (pouch == null && !game.canThrow && !game.hasAnyMove()) game.results = [];
   if (!finished && pouch == null && !game.results.length && !game.canThrow) {
     game.current = game.nextPlayer(current);
     game.players[game.current].shieldNode = null;

@@ -1,4 +1,4 @@
-// 다시 하기·설정 바꾸기·하던 판으로 돌아가기 점검: 실제 페이지 HTML과 실제 게임 코드의 버튼 연결을 가짜 화면에서 눌러 본다.
+// 다시 하기·설정 바꾸기·하던 판 이어하기 점검: 실제 페이지 HTML과 실제 게임 코드의 버튼 연결을 가짜 화면에서 눌러 본다.
 // 실행: node scripts/replay-check.mjs
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
@@ -77,7 +77,7 @@ function open(file, code, name, state) {
 }
 
 let failed = 0;
-const en = { settings: 'Change Settings', back: '← Back to Current Game' }, ko = { settings: '설정 바꾸기', back: '← 하던 판으로 돌아가기' };
+const en = { settings: 'Change Settings', back: 'Resume Your Game' }, ko = { settings: '설정 바꾸기', back: '하던 판 이어하기' };
 for (const dir of ['', 'en/']) for (const [page, code, name, modeId, restartId, replayId, state, want, picks = []] of GAMES) {
   const file = `${dir}${page}.html`;
   const eq = (what, got, exp) => {

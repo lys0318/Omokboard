@@ -180,6 +180,24 @@ class OmokGame {
         this.startTimer(Date.now() + this.timeLeft * 1000);
     }
 
+    // 이어하기(replay.js). 시작하지 않았거나 온라인이면 undefined, 끝난 판이면 null
+    saveState() {
+        if (!this.gameMode || this.gameMode === 'online') return undefined;
+        if (this.isGameOver) return null;
+        const last = this.boardElement.querySelector('.stone.last')?.parentElement.dataset;
+        return { gameMode: this.gameMode, difficulty: this.difficulty, board: this.board, turn: this.currentTurn,
+            timeLeft: this.timeLeft, last: last ? [+last.row, +last.col] : null };
+    }
+
+    loadState(s) {
+        this.startGame(s.gameMode, s.difficulty);
+        window.OmokboardAdapters.omok.restore(this, s);
+        if (s.last) document.querySelector(`.cell[data-row="${s.last[0]}"][data-col="${s.last[1]}"] .stone`).classList.add('last');
+        this.timeLeft = s.timeLeft;
+        this.resumeGame();
+        if (this.gameMode === 'ai' && this.currentTurn === 'white') this.scheduleAIMove();
+    }
+
     startGame(mode, difficulty = 'normal') {
         this.gameMode = mode;
         this.difficulty = difficulty;
@@ -232,6 +250,7 @@ class OmokGame {
 
     startTimer(deadline) {
         if (this.isGameOver) return;
+        clearInterval(this.timerInterval); // AI가 생각하는 동안 내 시계가 남아 차례를 넘기지 않게 먼저 멈춘다
         // AI 차례엔 타이머 없음
         if (this.gameMode === 'ai' && this.currentTurn === 'white') {
             this.timerDisplayElement.textContent = '-';
@@ -239,7 +258,6 @@ class OmokGame {
             return;
         }
 
-        clearInterval(this.timerInterval);
         this.timeLeft = deadline ? Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) : 30;
         this.updateTimerDisplay();
         if (!this.modeOverlay.classList.contains('hidden')) return; // 모드 창을 열어 둔 동안은 시간이 흐르지 않는다

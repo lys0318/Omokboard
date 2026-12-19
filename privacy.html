@@ -49,7 +49,7 @@
         <header class="subpage-header">
             <a href="/" class="back-link">← <span class="ko-only">게임으로 돌아가기</span><span class="en-only" style="display:none;">Back to Games</span></a>
             <h1><span class="ko-only">개인정보처리방침</span><span class="en-only" style="display:none;">Privacy Policy</span></h1>
-            <p class="subtitle"><span class="ko-only">최종 수정일: 2026년 12월 18일</span><span class="en-only" style="display:none;">Last updated: December 18, 2026</span></p>
+            <p class="subtitle"><span class="ko-only">최종 수정일: 2026년 12월 19일</span><span class="en-only" style="display:none;">Last updated: December 19, 2026</span></p>
         </header>
 
         <main class="subpage-main">
@@ -73,7 +73,8 @@
                 <h2>3. 브라우저에 저장하는 정보</h2>
                 <p>게임 기록은 브라우저에만 저장됩니다. 온라인 대전 자리 확인 토큰은 재접속할 때 서버로 전송됩니다.</p>
                 <ul class="rule-list" style="list-style: disc; padding-left: 1.2rem;">
-                    <li><strong>2048 최고 점수:</strong> 브라우저의 로컬 저장소(localStorage)에 저장되며, 브라우저 데이터를 지우기 전까지 남습니다.</li>
+                    <li><strong>2048 최고 점수와 숫자야구 최고 기록:</strong> 브라우저의 로컬 저장소(localStorage)에 저장되며, 브라우저 데이터를 지우기 전까지 남습니다.</li>
+                    <li><strong>하던 판(오목, 알까기, 윷놀이):</strong> 판을 끝내지 않고 페이지를 떠나면 이어서 할 수 있도록 로컬 저장소에 저장됩니다. 서버로 보내지 않습니다. 판을 끝내면 지워지고, 24시간이 지난 판은 다음에 그 게임 페이지를 열 때 지워집니다.</li>
                     <li><strong>온라인 대전 자리 확인 토큰:</strong> 새로고침 후에도 같은 자리로 돌아오도록 세션 저장소(sessionStorage)에 저장되며, 탭을 닫으면 지워집니다.</li>
                 </ul>
             </section>
@@ -111,7 +112,7 @@
 
             <section class="info-section">
                 <h2>7. 보유 기간</h2>
-                <p>온라인 대전 방 정보는 위에 적은 대로 30분이 지나면 자동으로 삭제됩니다. 접속 기록과 이용 통계는 Cloudflare와 Google의 보관 정책에 따르고, 브라우저에 저장한 정보는 이용자가 지울 때까지 남습니다.</p>
+                <p>온라인 대전 방 정보는 위에 적은 대로 30분이 지나면 자동으로 삭제됩니다. 접속 기록과 이용 통계는 Cloudflare와 Google의 보관 정책에 따르고, 브라우저에 저장한 정보의 보유 기간은 3항에 적었습니다.</p>
             </section>
 
             <section class="info-section">
@@ -124,6 +125,7 @@
                 <h2>9. 방침 변경</h2>
                 <p>사용하는 서비스가 바뀌면 이 방침을 고치고, 페이지 상단의 최종 수정일을 바꿉니다.</p>
                 <ul class="rule-list" style="list-style: disc; padding-left: 1.2rem;">
+                    <li>2026년 12월 19일에 하던 판을 브라우저에 저장하는 기능을 추가하면서 저장 내용과 기간을 적고, 빠져 있던 숫자야구 최고 기록을 넣었습니다.</li>
                     <li>2026년 12월 18일에 온라인 방의 활동 기준 만료 시간과 재접속 토큰의 전송 방식을 명확히 했습니다.</li>
                     <li>2026년 10월 7일: 실제로 사용하는 서비스(Google Analytics, 카카오 애드핏, Cloudflare, 브라우저 저장소)를 모두 적고 광고 쿠키 안내를 보강했습니다.</li>
                 </ul>
@@ -150,7 +152,8 @@
                 <h2>3. Information Stored in Your Browser</h2>
                 <p>Game records stay in your browser. The online seat token is sent to the server when you reconnect.</p>
                 <ul class="rule-list" style="list-style: disc; padding-left: 1.2rem;">
-                    <li><strong>2048 best score:</strong> stored in your browser's local storage (localStorage) until you clear your browser data.</li>
+                    <li><strong>2048 best score and Number Baseball best record:</strong> stored in your browser's local storage (localStorage) until you clear your browser data.</li>
+                    <li><strong>Unfinished games (Omok, Alkkagi, Yut Nori):</strong> if you leave a game before it ends, it is kept in local storage so you can resume it. It is not sent to our server. It is removed when the game ends, and a game older than 24 hours is removed the next time you open that game's page.</li>
                     <li><strong>Online play seat token:</strong> stored in session storage (sessionStorage) so a refresh returns you to the same seat, and cleared when you close the tab.</li>
                 </ul>
             </section>
@@ -188,7 +191,7 @@
 
             <section class="info-section">
                 <h2>7. Retention</h2>
-                <p>Online play rooms are deleted automatically after 30 minutes, as described above. Access logs and usage statistics follow Cloudflare's and Google's retention policies, and anything stored in your browser stays until you clear it.</p>
+                <p>Online play rooms are deleted automatically after 30 minutes, as described above. Access logs and usage statistics follow Cloudflare's and Google's retention policies, and section 3 explains how long each item stays in your browser.</p>
             </section>
 
             <section class="info-section">
@@ -201,6 +204,7 @@
                 <h2>9. Changes to This Policy</h2>
                 <p>When the services the site uses change, this policy is updated and the "Last updated" date at the top of the page changes.</p>
                 <ul class="rule-list" style="list-style: disc; padding-left: 1.2rem;">
+                    <li>December 19, 2026 — Added unfinished games kept in your browser, with how long they stay, and listed the Number Baseball best record that was missing.</li>
                     <li>December 18, 2026 — Clarified how player activity extends room lifetime and how seat tokens are sent on reconnect.</li>
                     <li>October 7, 2026: Listed every service the site actually uses (Google Analytics, Kakao AdFit, Cloudflare, browser storage) and expanded the advertising cookie notice.</li>
                 </ul>
