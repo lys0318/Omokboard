@@ -134,6 +134,8 @@ class Sudoku {
     }
 
     startGame(difficulty, keepDaily) {
+        clearTimeout(this.aiTimer);
+        clearTimeout(this.resultTimer);
         if (!keepDaily) { this.daily = false; this.rand = Math.random; }
         this.difficulty = difficulty;
         this.modeOverlay.classList.add('hidden');
@@ -287,7 +289,7 @@ class Sudoku {
     scheduleAI() {
         this.isAIThinking = true;
         this.updateStatus();
-        setTimeout(() => {
+        this.aiTimer = setTimeout(() => {
             if (this.isGameOver) { this.isAIThinking = false; return; }
             const empties = [];
             for (let i = 0; i < 81; i++) if (!this.given[i] && !this.owner[i]) empties.push(i);
@@ -317,7 +319,7 @@ class Sudoku {
         for (let i = 0; i < 81; i++) if (this.cells[i] !== this.solution[i]) return;
         this.isGameOver = true;
         clearInterval(this.timerId);
-        setTimeout(() => {
+        this.resultTimer = setTimeout(() => {
             this.winTitle.textContent = this.en ? 'Solved!' : '완성!';
             this.winDesc.textContent = (this.en ? 'Time: ' : '기록: ') + this.fmtTime(this.timer);
             this.winOverlay.classList.remove('hidden');
@@ -327,7 +329,7 @@ class Sudoku {
     checkDuelEnd() {
         for (let i = 0; i < 81; i++) if (!this.given[i] && !this.owner[i]) return false;
         this.isGameOver = true;
-        setTimeout(() => {
+        this.resultTimer = setTimeout(() => {
             const { p1, p2 } = this.scores;
             let title, desc;
             const p2name = this.vsAI ? 'AI' : (this.en ? 'Player 2' : '플레이어 2');

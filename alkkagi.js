@@ -114,6 +114,8 @@ class AlkkagiGame extends AlkkagiPhysics {
     }
 
     reset() {
+        clearTimeout(this.aiTimer);
+        clearTimeout(this.resultTimer);
         cancelAnimationFrame(this.animId);
         this.isGameOver   = false;
         this.isSimulating = false;
@@ -233,7 +235,9 @@ class AlkkagiGame extends AlkkagiPhysics {
         this.modeOverlay.classList.remove('hidden');
         document.getElementById('ak-step-variant').classList.remove('hidden');
         document.getElementById('ak-step-mode').classList.add('hidden');
-        document.getElementById('ak-step-diff').classList.add('hidden');
+        for (const step of ['diff', 'online', 'online-join']) {
+            document.getElementById('ak-step-' + step).classList.add('hidden');
+        }
     }
 
     startGame(mode, difficulty = 'normal') {
@@ -316,7 +320,7 @@ class AlkkagiGame extends AlkkagiPhysics {
         this.isAIThinking = true;
         this.updateStatus();
         const delay = this.difficulty === 'easy' ? 900 : this.difficulty === 'hard' ? 200 : 500;
-        setTimeout(() => this.executeAIShot(), delay);
+        this.aiTimer = setTimeout(() => this.executeAIShot(), delay);
     }
 
     executeAIShot() {
@@ -566,7 +570,7 @@ class AlkkagiGame extends AlkkagiPhysics {
         if (redAlive === 0 || blueAlive === 0) {
             this.isGameOver = true;
             const winnerColor = blueAlive === 0 ? 'red' : 'blue';
-            setTimeout(() => {
+            this.resultTimer = setTimeout(() => {
                 let title, desc;
                 if (this.gameMode === 'ai') {
                     if (winnerColor === 'red') {

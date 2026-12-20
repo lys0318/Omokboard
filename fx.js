@@ -168,6 +168,7 @@ if (typeof document !== 'undefined') (() => {
         const menus = [...stage.children].filter((el) => el.id.endsWith('-overlay'));
         const fit = safe(() => {
             const r = stage.getBoundingClientRect();
+            if (!stage.classList.contains('playing') || r.bottom <= 0) return;
             if (r.top < 0 || r.bottom > window.innerHeight) stage.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth' });
         });
         const sync = safe(() => {
@@ -175,6 +176,10 @@ if (typeof document !== 'undefined') (() => {
             if (playing === stage.classList.contains('playing')) return;
             stage.classList.toggle('playing', playing);
             if (playing) requestAnimationFrame(fit);
+        });
+        // 주소창 크기가 달라질 때마다 스크롤하지 않고 가로·세로 전환 후 배치가 끝나면 맞춘다.
+        window.matchMedia?.('(orientation: landscape)')?.addEventListener?.('change', () => {
+            if (Math.min(window.innerWidth, window.innerHeight) <= 600) requestAnimationFrame(fit);
         });
         if (!menus.length) stage.addEventListener('pointerdown', fit, { once: true }); // 2048은 모드 선택 없이 바로 시작한다
         for (const m of menus) new MutationObserver(sync).observe(m, { attributes: true, attributeFilter: ['class'] });

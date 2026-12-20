@@ -62,23 +62,18 @@ class ChessGame {
     showModeScreen() {
         this.modeOverlay.classList.remove('hidden');
         document.getElementById('chess-step-mode').classList.remove('hidden');
-        document.getElementById('chess-step-diff').classList.add('hidden');
+        for (const step of ['diff', 'online', 'online-join']) {
+            document.getElementById('chess-step-' + step).classList.add('hidden');
+        }
     }
 
     startGame(mode, difficulty = 'normal') {
         this.gameMode   = mode;
         this.difficulty = difficulty;
         this.modeOverlay.classList.add('hidden');
-        this.chess.reset();
-        this.selected = null;
-        this.legalMoves = [];
-        this.lastMove = null;
-        this.isThinking = false;
         const blackLabel = document.getElementById('chess-black-label');
         blackLabel.textContent = mode === 'ai' ? window.i18n.t('chess.ai.black') : window.i18n.t('chess.black');
-        this.renderBoard();
-        this.updateStatus();
-        this.updatePlayerHighlight();
+        this.resetGame();
     }
 
     // ─── Rendering ───────────────────────────────────────────
@@ -208,7 +203,7 @@ class ChessGame {
     scheduleAI() {
         this.isThinking = true;
         const delay = this.difficulty === 'easy' ? 600 : this.difficulty === 'hard' ? 150 : 400;
-        setTimeout(() => {
+        this.aiTimer = setTimeout(() => {
             if (this.chess.game_over()) { this.isThinking = false; return; }
             const move = this.getBestMove();
             if (move) {
@@ -281,7 +276,7 @@ class ChessGame {
     // ─── Game over ────────────────────────────────────────────
 
     handleGameOver() {
-        setTimeout(() => {
+        this.resultTimer = setTimeout(() => {
             let title, desc;
             if (this.chess.in_checkmate()) {
                 const winnerIsBlack = this.chess.turn() === 'w';
@@ -309,6 +304,8 @@ class ChessGame {
 
     // 온라인 대전: 재대결·상대나가기 시 판만 초기화한다(모드 화면은 건드리지 않음).
     resetGame() {
+        clearTimeout(this.aiTimer);
+        clearTimeout(this.resultTimer);
         this.chess.reset();
         this.selected = null;
         this.legalMoves = [];

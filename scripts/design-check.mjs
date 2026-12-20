@@ -118,7 +118,7 @@ for (const f of pages) {
 // 6) 연출 스크립트 fx.js: 14개 게임 페이지에만
 const gameFiles = new Set(Object.values(GAMES).flat().map((g) => `${g}.html`));
 for (const f of pages) {
-  const has = read(f).includes('<script src="/fx.js?v=3" defer></script>');
+  const has = read(f).includes('<script src="/fx.js?v=4" defer></script>');
   check(`${f}: fx.js ${gameFiles.has(f) ? '포함' : '없음'}`, has === gameFiles.has(f));
 }
 

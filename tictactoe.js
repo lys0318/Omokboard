@@ -75,7 +75,9 @@ class TicTacToe {
     showModeScreen() {
         this.modeOverlay.classList.remove('hidden');
         document.getElementById('ttt-step-mode').classList.remove('hidden');
-        document.getElementById('ttt-step-diff').classList.add('hidden');
+        for (const step of ['diff', 'online', 'online-join']) {
+            document.getElementById('ttt-step-' + step).classList.add('hidden');
+        }
     }
 
     // 모드 창에서 하던 판으로 돌아올 때(replay.js)
@@ -90,6 +92,8 @@ class TicTacToe {
     }
 
     reset() {
+        clearTimeout(this.aiTimer);
+        clearTimeout(this.resultTimer);
         this.board = Array(9).fill(null);
         this.turnColor = 'X';
         this.isGameOver = false;
@@ -127,7 +131,7 @@ class TicTacToe {
         this.isAIThinking = true;
         this.updateStatus();
         const delay = this.difficulty === 'easy' ? 500 : this.difficulty === 'hard' ? 350 : 420;
-        setTimeout(() => {
+        this.aiTimer = setTimeout(() => {
             if (this.isGameOver) { this.isAIThinking = false; return; }
             const move = this.getAIMove();
             this.isAIThinking = false;
@@ -215,7 +219,7 @@ class TicTacToe {
         this.isGameOver = true;
         this.render();
         if (!opts?.remote && this.hooks.afterMove) this.hooks.afterMove({ cell });
-        setTimeout(() => {
+        this.resultTimer = setTimeout(() => {
             let title, desc;
             if (this.gameMode === 'ai') {
                 const win = player === this.human;
@@ -236,7 +240,7 @@ class TicTacToe {
     handleDraw(cell, opts) {
         this.isGameOver = true;
         if (!opts?.remote && this.hooks.afterMove) this.hooks.afterMove({ cell });
-        setTimeout(() => {
+        this.resultTimer = setTimeout(() => {
             this.winTitle.textContent = this.en ? 'Draw' : '무승부';
             this.winDesc.textContent = this.en ? 'No more moves.' : '더 둘 곳이 없습니다.';
             this.winOverlay.classList.remove('hidden');

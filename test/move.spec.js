@@ -58,6 +58,16 @@ describe('수 릴레이', () => {
     expect(await a.next()).toMatchObject({ reason: 'NOT_YOUR_TURN' });
   });
 
+  it('재접속하면 서버가 마지막으로 승인한 칸을 복원한다', async () => {
+    const { code, a, b } = await setup();
+    a.send({ type: 'move', seq: 1, move: { row: 2, col: 3 } });
+    await b.next();
+    b.send({ type: 'move', seq: 2, move: { row: 4, col: 5, state: { last: [0, 0] } } });
+    await b.next();
+    const back = await connect(code, a.joined.token);
+    expect(back.joined.state.last).toEqual([4, 5]);
+  });
+
   it('남의 차례에 두면 rejected', async () => {
     const { b } = await setup();
     b.ws.send(JSON.stringify({ type: 'move', move: { cell: '7,7' }, seq: 1 }));

@@ -123,7 +123,9 @@ class ReversiGame {
     showModeScreen() {
         this.modeOverlay.classList.remove('hidden');
         document.getElementById('rev-step-mode').classList.remove('hidden');
-        document.getElementById('rev-step-diff').classList.add('hidden');
+        for (const step of ['diff', 'online', 'online-join']) {
+            document.getElementById('rev-step-' + step).classList.add('hidden');
+        }
     }
 
     startGame(mode, difficulty = 'normal') {
@@ -135,6 +137,8 @@ class ReversiGame {
     }
 
     reset() {
+        clearTimeout(this.aiTimer);
+        clearTimeout(this.resultTimer);
         this.board = this.emptyBoard();
         this.board[3][3] = 'white';
         this.board[3][4] = 'black';
@@ -245,7 +249,7 @@ class ReversiGame {
         this.isAIThinking = true;
         this.updateUI();
         const delay = this.difficulty === 'easy' ? 700 : this.difficulty === 'hard' ? 220 : 420;
-        setTimeout(() => {
+        this.aiTimer = setTimeout(() => {
             if (this.isGameOver) {
                 this.isAIThinking = false;
                 return;
@@ -399,7 +403,7 @@ class ReversiGame {
             winner = this.gameMode === 'ai' ? window.i18n.t('rev.ai.win') : window.i18n.t('rev.white.win');
         }
 
-        setTimeout(() => {
+        this.resultTimer = setTimeout(() => {
             this.winTitle.textContent = title;
             this.winTitle.style.background = 'linear-gradient(to right,#22c55e,#84cc16)';
             this.winTitle.style.webkitBackgroundClip = 'text';

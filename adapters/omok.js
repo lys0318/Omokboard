@@ -21,6 +21,7 @@
           cell.classList.add('has-stone');
           const stone = document.createElement('div');
           stone.className = `stone ${color}`;
+          if (state.last?.[0] === r && state.last[1] === c) stone.classList.add('last');
           cell.appendChild(stone);
         }
       }

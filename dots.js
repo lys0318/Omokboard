@@ -43,6 +43,8 @@ class DotsGame {
     }
 
     reset() {
+        clearTimeout(this.aiTimer);
+        clearTimeout(this.resultTimer);
         const lines = this.emptyLines();
         this.hLines = lines.h;
         this.vLines = lines.v;
@@ -137,7 +139,9 @@ class DotsGame {
     showModeScreen() {
         this.modeOverlay.classList.remove('hidden');
         document.getElementById('dots-step-mode').classList.remove('hidden');
-        document.getElementById('dots-step-diff').classList.add('hidden');
+        for (const step of ['diff', 'online', 'online-join']) {
+            document.getElementById('dots-step-' + step).classList.add('hidden');
+        }
     }
 
     startGame(mode, difficulty = 'normal') {
@@ -285,7 +289,7 @@ class DotsGame {
         this.isAIThinking = true;
         this.updateUI();
         const delay = this.difficulty === 'easy' ? 650 : this.difficulty === 'hard' ? 260 : 430;
-        setTimeout(() => {
+        this.aiTimer = setTimeout(() => {
             if (this.isGameOver) {
                 this.isAIThinking = false;
                 return;
@@ -514,7 +518,7 @@ class DotsGame {
             desc = this.gameMode === 'ai' ? window.i18n.t('dots.ai.win') : window.i18n.t('dots.blue.win');
         }
 
-        setTimeout(() => {
+        this.resultTimer = setTimeout(() => {
             this.winTitle.textContent = title;
             this.winDesc.textContent = `${desc} (${counts.red} : ${counts.blue})`;
             this.winOverlay.classList.remove('hidden');

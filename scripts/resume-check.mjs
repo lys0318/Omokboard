@@ -114,6 +114,28 @@ scenario('오목 1:1', () => {
   eq('오목: 마지막 수 표시', last.map((s) => [s.parentElement.dataset.row, s.parentElement.dataset.col]), [[8, 8]]);
   eq('오목: 화면의 돌 수', q.g.boardElement.querySelectorAll('.stone').length, 3);
 });
+scenario('오목 AI 응답을 기다리다가 새 판 시작', () => {
+  const p = open('omok', newDisk());
+  for (const mode of ['pvp', 'ai', 'online']) {
+    p.g.startGame('ai', 'easy');
+    p.g.placeStone(7, 7);
+    p.restart.click();
+    p.g.startGame(mode);
+    p.run(1500);
+    eq('오목 새 판에 이전 AI가 개입하면 안 됨 ' + mode, [p.g.board.flat().filter(Boolean).length, p.g.currentTurn], [0, 'black']);
+  }
+});
+scenario('알까기 AI 발사 예약 후 새 판 시작', () => {
+  const p = open('alkkagi', newDisk());
+  p.g.startGame('ai', 'easy');
+  p.g.turnColor = 'blue';
+  p.g.scheduleAIShot();
+  let shots = 0;
+  p.g.executeAIShot = () => { shots++; };
+  p.g.startGame('pvp');
+  p.run(1100);
+  eq('알까기 이전 판의 AI 예약 취소', shots, 0);
+});
 scenario('오목 AI 차례', () => {
   const disk = newDisk(), p = open('omok', disk);
   p.g.startGame('ai', 'easy');

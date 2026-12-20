@@ -113,7 +113,9 @@ class Connect4 {
     showModeScreen() {
         this.modeOverlay.classList.remove('hidden');
         document.getElementById('c4-step-mode').classList.remove('hidden');
-        document.getElementById('c4-step-diff').classList.add('hidden');
+        for (const step of ['diff', 'online', 'online-join']) {
+            document.getElementById('c4-step-' + step).classList.add('hidden');
+        }
     }
 
     startGame(mode, difficulty = 'normal') {
@@ -125,6 +127,8 @@ class Connect4 {
     }
 
     reset() {
+        clearTimeout(this.aiTimer);
+        clearTimeout(this.resultTimer);
         this.board        = Array.from({ length: this.ROWS }, () => Array(this.COLS).fill(null));
         this.turnColor  = 'red';
         this.isGameOver   = false;
@@ -163,7 +167,7 @@ class Connect4 {
         this.isAIThinking = true;
         this.updateStatus();
         const delay = this.difficulty === 'easy' ? 700 : this.difficulty === 'hard' ? 100 : 350;
-        setTimeout(() => {
+        this.aiTimer = setTimeout(() => {
             if (this.isGameOver) { this.isAIThinking = false; return; }
             const move = this.getBestMove();
             this.isAIThinking = false;
@@ -381,7 +385,7 @@ class Connect4 {
 
     handleWin() {
         this.isGameOver = true;
-        setTimeout(() => {
+        this.resultTimer = setTimeout(() => {
             const isRed = this.turnColor === 'red';
             const name  = this.gameMode === 'ai' ? (isRed ? window.i18n.t('c4.you') : window.i18n.t('c4.ai')) : (isRed ? window.i18n.t('c4.red.n') : window.i18n.t('c4.yellow.n'));
             const isLose = this.gameMode === 'online' ? isRed !== (this.myColor === 'black') : this.gameMode === 'ai' && !isRed;
@@ -400,7 +404,7 @@ class Connect4 {
 
     handleDraw() {
         this.isGameOver = true;
-        setTimeout(() => {
+        this.resultTimer = setTimeout(() => {
             this.winTitle.textContent = window.i18n.t('game.draw');
             this.winTitle.style.background = 'linear-gradient(to right,#94a3b8,#64748b)';
             this.winTitle.style.webkitBackgroundClip = 'text';

@@ -107,6 +107,20 @@ for (const dir of ['', 'en/']) for (const [page, code, name, modeId, restartId, 
     eq('돌아간 화면', [hidden(mode), starts, snap()], [true, [], before]);
     if (page === 'tictactoe') eq('보이는 판', [hidden(els['ttt-classic']), hidden(els['ttt-ultimate'])], code === 'ultimate.js' ? [true, false] : [false, true]);
 
+    // 온라인 메뉴나 입장 창에서 돌아온 뒤에도 다음 설정 화면은 첫 단계만 보여야 한다.
+    const onlineId = g.modeOverlay.id.replace(/mode-overlay$/, 'step-online');
+    const online = [els[onlineId], els[onlineId + '-join']].filter(Boolean);
+    for (const step of online) {
+      els[restartId].click();
+      if (page === 'tictactoe') g.showModeScreen();
+      step.classList.remove('hidden');
+      back.click();
+      els[restartId].click();
+      if (page === 'tictactoe') g.showModeScreen();
+      eq('설정 재진입 ' + step.id, hidden(step), true);
+      back.click();
+    }
+
     // 3) 결과 창의 설정 바꾸기: 끝난 판으로는 돌아가지 않는다
     els[restartId].click(); back.click(); win.classList.remove('hidden');
     settings.click();

@@ -9,6 +9,7 @@ describe('서버가 계산한 판과 차례', () => {
       const out = boardMove('connect4', state, 'black', { row: 0, col, finished: true });
       state = out.move.state;
       expect(out.move.finished).toBe(col === 3);
+      expect(out.move.state.lastMove).toEqual({ row: 0, col });
       if (col === 3) expect(out.result.winner).toBe('black');
       if (col < 3) state = boardMove('connect4', state, 'white', { row: 1, col }).move.state;
     }
@@ -27,6 +28,7 @@ describe('서버가 계산한 판과 차례', () => {
     expect(boardMove('reversi', null, 'black', { row: 0, col: 0 }).error).toBe('BAD_MOVE');
     const { move } = boardMove('reversi', null, 'black', { row: 2, col: 3 });
     expect(move.state.board[3][3]).toBe('black');
+    expect(move.state.lastMove).toEqual({ r: 2, c: 3 });
     expect(move.nextTurn).toBe('white');
   });
 
@@ -35,6 +37,7 @@ describe('서버가 계산한 판과 차례', () => {
     for (const [type, r, c] of [['h',0,0], ['h',1,0], ['v',0,0], ['v',0,1]]) {
       move = boardMove('dots', move?.state, move?.nextTurn ?? 'black', { line: { type, r, c } }).move;
     }
+    expect(move.state.lastLine).toEqual({ type: 'v', r: 0, c: 1 });
     expect(move.state.scores).toEqual({ red: 0, blue: 1 });
     expect(move.nextTurn).toBe('white');
   });
@@ -48,6 +51,7 @@ describe('서버가 계산한 판과 차례', () => {
       move = out.move;
       if (move.finished) expect(out.result.winner).toBe('draw');
       expect(move.finished).toBe(move.state.history.length === 8);
+      expect(move.state.lastMove).toEqual({ from: step.slice(0,2), to: step.slice(2) });
     }
   });
 

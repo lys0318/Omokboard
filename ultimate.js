@@ -84,7 +84,9 @@ class UltimateTTT {
     showModeScreen() {
         this.modeOverlay.classList.remove('hidden');
         document.getElementById('uttt-step-mode').classList.remove('hidden');
-        document.getElementById('uttt-step-diff').classList.add('hidden');
+        for (const step of ['diff', 'online', 'online-join']) {
+            document.getElementById('uttt-step-' + step).classList.add('hidden');
+        }
     }
 
     // 모드 창에서 하던 판으로 돌아올 때(replay.js)
@@ -98,6 +100,8 @@ class UltimateTTT {
     }
 
     reset() {
+        clearTimeout(this.aiTimer);
+        clearTimeout(this.resultTimer);
         this.boards = Array.from({ length: 9 }, () => Array(9).fill(null));
         this.boardWinner = Array(9).fill(null);
         this.bigWinner = null;
@@ -178,7 +182,7 @@ class UltimateTTT {
         this.isAIThinking = true;
         this.updateStatus();
         const delay = this.difficulty === 'easy' ? 450 : this.difficulty === 'hard' ? 400 : 420;
-        setTimeout(() => {
+        this.aiTimer = setTimeout(() => {
             if (this.isGameOver) { this.isAIThinking = false; return; }
             const mv = this.getAIMove();
             this.isAIThinking = false;
@@ -344,7 +348,7 @@ class UltimateTTT {
         this.isGameOver = true;
         this.render();
         if (!opts?.remote && this.hooks.afterMove) this.hooks.afterMove({ sb: this.lastCell.sb, c: this.lastCell.c });
-        setTimeout(() => {
+        this.resultTimer = setTimeout(() => {
             let title, desc;
             if (this.gameMode === 'ai') {
                 const win = winner === this.human;
@@ -363,7 +367,7 @@ class UltimateTTT {
     handleDraw(opts) {
         this.isGameOver = true;
         if (!opts?.remote && this.hooks.afterMove) this.hooks.afterMove({ sb: this.lastCell.sb, c: this.lastCell.c });
-        setTimeout(() => {
+        this.resultTimer = setTimeout(() => {
             this.winTitle.textContent = this.en?'Draw':'무승부';
             this.winDesc.textContent = this.en?'No big-board line.':'큰 보드에 줄이 없습니다.';
             this.winOverlay.classList.remove('hidden');

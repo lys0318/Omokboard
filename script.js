@@ -172,7 +172,9 @@ class OmokGame {
         clearInterval(this.timerInterval);
         this.modeOverlay.classList.remove('hidden');
         document.getElementById('step-mode').classList.remove('hidden');
-        document.getElementById('step-difficulty').classList.add('hidden');
+        for (const step of ['difficulty', 'online', 'online-join']) {
+            document.getElementById('step-' + step).classList.add('hidden');
+        }
     }
 
     // 모드 창에서 하던 판으로 돌아올 때(replay.js): 남은 시간부터 이어 간다
@@ -192,7 +194,6 @@ class OmokGame {
     loadState(s) {
         this.startGame(s.gameMode, s.difficulty);
         window.OmokboardAdapters.omok.restore(this, s);
-        if (s.last) document.querySelector(`.cell[data-row="${s.last[0]}"][data-col="${s.last[1]}"] .stone`).classList.add('last');
         this.timeLeft = s.timeLeft;
         this.resumeGame();
         if (this.gameMode === 'ai' && this.currentTurn === 'white') this.scheduleAIMove();
@@ -215,6 +216,8 @@ class OmokGame {
     }
 
     resetGame() {
+        clearTimeout(this.aiTimer);
+        clearTimeout(this.resultTimer);
         clearInterval(this.timerInterval);
         this.board = Array.from({ length: this.boardSize }, () => Array(this.boardSize).fill(null));
         this.currentTurn = 'black';
@@ -337,7 +340,7 @@ class OmokGame {
 
     scheduleAIMove() {
         const delay = this.difficulty === 'easy' ? 1200 : this.difficulty === 'hard' ? 100 : 500;
-        setTimeout(() => {
+        this.aiTimer = setTimeout(() => {
             if (this.isGameOver) return;
             const move = this.getBestMove();
             if (move) this.placeStone(move.r, move.c);
@@ -652,7 +655,7 @@ class OmokGame {
 
         this.drawWinLine(winningCells);
 
-        setTimeout(() => {
+        this.resultTimer = setTimeout(() => {
             const isBlack = this.currentTurn === 'black';
             const isLose = this.gameMode === 'online' ? isBlack !== (this.myColor === 'black') : !isBlack && this.gameMode === 'ai';
             let winnerName;
@@ -674,7 +677,7 @@ class OmokGame {
         clearInterval(this.timerInterval);
         this.timerDisplayElement.classList.remove('urgent');
         this.statusMessageElement.textContent = window.i18n.t('game.draw.msg');
-        setTimeout(() => {
+        this.resultTimer = setTimeout(() => {
             this.winTitle.textContent = window.i18n.t('game.draw');
             this.winDesc.textContent = window.i18n.t('game.close');
             this.winTitle.style.background = 'linear-gradient(to right, #94a3b8, #64748b)';

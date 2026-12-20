@@ -12,7 +12,7 @@
       game.board = state.board.map((row) => row.slice());
       // state.turn은 multiplayer.js가 서버 turn('black'/'white')으로 덮어써서 넘긴다.
       game.turnColor = state.turn === 'black' ? 'red' : 'yellow';
-      game.lastMove = null; // 서버 상태에는 마지막 수가 없다
+      game.lastMove = state.lastMove ?? null;
       game.updateStatus();
       game.updateHighlight();
       game.draw();

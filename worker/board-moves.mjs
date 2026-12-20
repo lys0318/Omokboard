@@ -50,7 +50,8 @@ function lineMove(id, state, turn, move) {
   board[row][col] = stone;
   const action = { row, col, cell: row + ',' + col };
   const result = omokResult({ row, col, state: { board } }, stone, omok ? 5 : 4);
-  const out = accepted(turn, action, { board }, !!result);
+  const stateAfter = omok ? { board, last: [row, col] } : { board, lastMove: { row, col } };
+  const out = accepted(turn, action, stateAfter, !!result);
   if (omok) out.result = result;
   else if (result?.winner === 'draw') out.result.winner = 'draw';
   return out;
@@ -111,7 +112,7 @@ function reversi(state, turn, { row, col }) {
   const pass = !canPlay(other(turn));
   const finished = pass && !canPlay(turn);
   const count = color => board.flat().filter(x => x === color).length;
-  return accepted(turn, { row, col, cell: row + ',' + col }, { board }, finished, pass ? turn : other(turn),
+  return accepted(turn, { row, col, cell: row + ',' + col }, { board, lastMove: { r: row, c: col } }, finished, pass ? turn : other(turn),
     finished ? scoreWinner(count('black'), count('white')) : null);
 }
 
@@ -135,8 +136,9 @@ function dots(state, turn, line) {
       scored = true;
     }
   }
-  return accepted(turn, { line: { type, r, c }, cell: [type,r,c].join('-') },
-    { hLines, vLines, boxes, scores }, scores.red + scores.blue === 25, scored ? turn : other(turn), scoreWinner(scores.red, scores.blue));
+  const lastLine = { type, r, c };
+  return accepted(turn, { line: lastLine, cell: [type,r,c].join('-') },
+    { hLines, vLines, boxes, scores, lastLine }, scores.red + scores.blue === 25, scored ? turn : other(turn), scoreWinner(scores.red, scores.blue));
 }
 
 function chess(state, turn, { from, to, promotion }) {
@@ -153,7 +155,7 @@ function chess(state, turn, { from, to, promotion }) {
   positions.push(current);
   const finished = game.game_over() || positions.filter(p => p === current).length >= 3;
   const history = [...(state?.history ?? []), played.san];
-  return accepted(turn, { from, to, promotion: played.promotion }, { fen, history, positions }, finished,
+  return accepted(turn, { from, to, promotion: played.promotion }, { fen, history, positions, lastMove: { from, to } }, finished,
     other(turn), finished && game.in_checkmate() ? turn : 'draw');
 }
 

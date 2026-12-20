@@ -30,5 +30,27 @@ check(values('2048점') === '[2048]', `2048 ${values('2048점')}`);
 const s = '총 3,024가지 중 12번';
 for (const c of countables(s)) check(/^[\d,]+$/.test(s.slice(c.start, c.end)), `위치 어긋남 ${JSON.stringify(c)}`);
 
+// 회전 후에만 화면을 다시 맞춘다. 모드 창, 숨은 판, 공략을 읽는 중에는 스크롤하지 않는다.
+{
+  let rotate, scrolls = 0, playing = true;
+  let rect = { top: 300, bottom: 672 };
+  const stage = {
+    children: [], classList: { contains: c => playing && c === 'playing' },
+    addEventListener() {}, getBoundingClientRect: () => rect, scrollIntoView: () => { scrolls++; },
+  };
+  const document = { querySelector: () => null, querySelectorAll: s => s === '.game-stage' ? [stage] : [] };
+  const window = { innerHeight: 390, innerWidth: 844, matchMedia: q => ({
+    matches: false, addEventListener(type, fn) { if (q.includes('orientation') && type === 'change') rotate = fn; },
+  }) };
+  vm.runInNewContext(readFileSync(new URL('../fx.js', import.meta.url), 'utf8'),
+    { document, window, requestAnimationFrame: fn => fn() });
+  rotate?.();
+  check(scrolls === 1, '회전으로 잘린 판을 화면에 맞춤');
+  rect = { top: 8, bottom: 380 }; rotate?.();
+  rect = { top: -500, bottom: -100 }; rotate?.();
+  playing = false; rect = { top: 300, bottom: 672 }; rotate?.();
+  check(scrolls === 1, '불필요한 스크롤 방지');
+}
+
 if (failed) { console.error(`${failed}개 실패`); process.exit(1); }
 console.log('OK');

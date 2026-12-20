@@ -17,7 +17,7 @@
         for (const move of state.history) if (!game.chess.move(move)) break;
       }
       if (game.chess.fen() !== state.fen) game.chess.load(state.fen);
-      game.lastMove = null;
+      game.lastMove = state.lastMove ?? null;
       game.selected = null;
       game.legalMoves = [];
       game.renderBoard();
