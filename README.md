@@ -107,6 +107,8 @@ npm run dev
 
 `main`에 푸시하면 Cloudflare가 `npm run build`를 돌려 배포합니다. 이 명령은 `dist/`를 만든 뒤 `npm run check`(서버 테스트와 화면·규칙 점검)를 돌리므로, 하나라도 실패하면 배포되지 않습니다. 오래 걸리는 AI 난이도 점검(`scripts/*-ai-check.mjs`)은 AI를 고쳤을 때 직접 돌립니다.
 
+`main`을 푸시하기 직전에는 이 컴퓨터의 크롬으로 모든 게임을 한 판씩 두어 보는 점검(`npm run play-check`, 약 1분, 배터리로 쓰는 노트북은 2분)이 자동으로 돌고, 실패하면 푸시가 막힙니다. Cloudflare의 빌드 환경에는 브라우저가 없어 푸시하는 쪽에서 돌립니다. 저장소를 새로 받았다면 `git config core.hooksPath .githooks`로 한 번 켭니다.
+
 ### 온라인 방 연결
 
 - 방 생성은 `POST /api/room`을 사용합니다. 초대 링크에는 방 코드만 포함합니다.

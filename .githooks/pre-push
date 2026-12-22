@@ -1,0 +1,11 @@
+#!/bin/sh
+# main을 푸시하면 곧바로 배포된다. 그 전에 실제 브라우저로 모든 게임을 한 판씩 두어 보고, 실패하면 푸시를 막는다(약 1분, 배터리로 쓰는 노트북은 2분).
+# 저장소를 새로 받았을 때 한 번 켠다: git config core.hooksPath .githooks
+# shortcut: 커밋이 아니라 작업 폴더를 검사한다. 커밋하지 않은 변경을 둔 채 자주 푸시하게 되면 git worktree로 커밋을 꺼내 검사할 것
+main=
+while read -r _ _ ref _; do
+  [ "$ref" = refs/heads/main ] && main=1
+done
+[ -n "$main" ] || exit 0
+git diff --quiet HEAD || echo "주의: 커밋하지 않은 변경까지 함께 검사합니다"
+node scripts/build-dist.mjs && node scripts/play-check.mjs

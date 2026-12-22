@@ -47,7 +47,9 @@ async function start(digits = 3) {
   return s;
 }
 
-const leaks = (msg, secret) => JSON.stringify(msg).includes(secret);
+// 무작위 토큰과 시각에는 '123'이 우연히 들어갈 수 있어 뺀다
+const RANDOM = ['token', 'endsAt', 'turnDeadline'];
+const leaks = (msg, secret) => JSON.stringify(msg, (k, v) => (RANDOM.includes(k) ? undefined : v)).includes(secret);
 
 describe('숫자야구 온라인 (서버 판정)', () => {
   it('처음 상태는 자릿수만 클라이언트 값을 쓴다', async () => {

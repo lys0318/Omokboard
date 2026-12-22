@@ -1,0 +1,2 @@
+# sh는 CRLF로 끝나는 훅을 실행하지 못한다
+.githooks/* text eol=lf
