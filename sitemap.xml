@@ -8,7 +8,7 @@
   </url>
   <url>
     <loc>https://omokboard.com/</loc>
-    <lastmod>2026-11-02</lastmod>
+    <lastmod>2026-12-24</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
@@ -79,8 +79,14 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://omokboard.com/bowling</loc>
+    <lastmod>2026-12-24</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://omokboard.com/guides</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-24</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -98,7 +104,7 @@
   </url>
   <url>
     <loc>https://omokboard.com/free-board-games</loc>
-    <lastmod>2026-10-31</lastmod>
+    <lastmod>2026-12-24</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -110,13 +116,13 @@
   </url>
   <url>
     <loc>https://omokboard.com/online-play-guide</loc>
-    <lastmod>2026-12-18</lastmod>
+    <lastmod>2026-12-24</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
     <loc>https://omokboard.com/ai-benchmarks</loc>
-    <lastmod>2026-10-31</lastmod>
+    <lastmod>2026-12-24</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -128,13 +134,13 @@
   </url>
   <url>
     <loc>https://omokboard.com/alkkagi-friction</loc>
-    <lastmod>2026-10-31</lastmod>
+    <lastmod>2026-12-24</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://omokboard.com/about</loc>
-    <lastmod>2026-11-20</lastmod>
+    <lastmod>2026-12-24</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
@@ -146,7 +152,7 @@
   </url>
   <url>
     <loc>https://omokboard.com/privacy</loc>
-    <lastmod>2026-12-23</lastmod>
+    <lastmod>2026-12-24</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
@@ -158,7 +164,7 @@
   </url>
   <url>
     <loc>https://omokboard.com/en/</loc>
-    <lastmod>2026-11-02</lastmod>
+    <lastmod>2026-12-24</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
@@ -229,8 +235,14 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://omokboard.com/en/bowling</loc>
+    <lastmod>2026-12-24</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://omokboard.com/en/guides</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-24</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -248,7 +260,7 @@
   </url>
   <url>
     <loc>https://omokboard.com/en/free-board-games</loc>
-    <lastmod>2026-10-31</lastmod>
+    <lastmod>2026-12-24</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -260,13 +272,13 @@
   </url>
   <url>
     <loc>https://omokboard.com/en/online-play-guide</loc>
-    <lastmod>2026-12-18</lastmod>
+    <lastmod>2026-12-24</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
     <loc>https://omokboard.com/en/ai-benchmarks</loc>
-    <lastmod>2026-10-31</lastmod>
+    <lastmod>2026-12-24</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -278,13 +290,13 @@
   </url>
   <url>
     <loc>https://omokboard.com/en/alkkagi-friction</loc>
-    <lastmod>2026-10-31</lastmod>
+    <lastmod>2026-12-24</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://omokboard.com/en/about</loc>
-    <lastmod>2026-11-20</lastmod>
+    <lastmod>2026-12-24</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
@@ -296,7 +308,7 @@
   </url>
   <url>
     <loc>https://omokboard.com/en/privacy</loc>
-    <lastmod>2026-12-23</lastmod>
+    <lastmod>2026-12-24</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>

@@ -6,8 +6,8 @@
   },
   "index": {
     "published": "2026-03-17",
-    "modified": "2026-11-02",
-    "hash": "c056480bee9718e35dca7dc599a45490fd24bd2e"
+    "modified": "2026-12-24",
+    "hash": "34a784efc9744cba64eb226aa917b0b4922382a1"
   },
   "omok": {
     "published": "2026-04-21",
@@ -56,8 +56,8 @@
   },
   "guides": {
     "published": "2026-04-26",
-    "modified": "2026-11-17",
-    "hash": "a0789ed13673505e09045c906cdfcd7dd57a99d9"
+    "modified": "2026-12-24",
+    "hash": "8f54fa0f567eff0df1f3409720933eb10acdc1ef"
   },
   "minesweeper": {
     "published": "2026-07-06",
@@ -71,8 +71,8 @@
   },
   "free-board-games": {
     "published": "2026-07-16",
-    "modified": "2026-10-31",
-    "hash": "260356f40fd546658aaf63e99158ac5c57d63fbe"
+    "modified": "2026-12-24",
+    "hash": "f79f8f9597207bedf670bfea4156a00dabbe93e8"
   },
   "omok-history": {
     "published": "2026-09-07",
@@ -81,13 +81,13 @@
   },
   "online-play-guide": {
     "published": "2026-09-07",
-    "modified": "2026-12-18",
-    "hash": "a4fd2d4b83a35869612a188299413cfc142fa4d9"
+    "modified": "2026-12-24",
+    "hash": "3ea798795da2cb1373fcc957bd260b98e6c86ed0"
   },
   "about": {
     "published": "2026-04-21",
-    "modified": "2026-11-20",
-    "hash": "7fd605a8a4ff824f132308ae783677578f02901b"
+    "modified": "2026-12-24",
+    "hash": "b3d85f3e14d1d25a71e3334598e5447160884d80"
   },
   "contact": {
     "published": "2026-04-26",
@@ -96,13 +96,13 @@
   },
   "privacy": {
     "published": "2026-04-21",
-    "modified": "2026-12-23",
-    "hash": "14c4c9cd7d69c9abf6cb051674b48d9e9fb57518"
+    "modified": "2026-12-24",
+    "hash": "dca5199153d439cfcf78725531e89c0915648e51"
   },
   "ai-benchmarks": {
     "published": "2026-10-18",
-    "modified": "2026-10-31",
-    "hash": "c2449e8a08bd03405837edc672cc18be0a0a69b6"
+    "modified": "2026-12-24",
+    "hash": "68525dabe73886ef44f082392a6f1f9c57917b09"
   },
   "chess-ai-speed": {
     "published": "2026-10-22",
@@ -111,8 +111,8 @@
   },
   "alkkagi-friction": {
     "published": "2026-10-22",
-    "modified": "2026-10-31",
-    "hash": "247de1aecc4571e5b3159312f49de825227998dc"
+    "modified": "2026-12-24",
+    "hash": "e8460e8e6cc61892d6ad2591b779fe39bbc6cf40"
   },
   "number-baseball": {
     "published": "2026-10-25",
@@ -123,5 +123,10 @@
     "published": "2026-10-31",
     "modified": "2026-10-31",
     "hash": "288fccb6a31e9712dad10abd094201b5a11c7f63"
+  },
+  "bowling": {
+    "published": "2026-12-24",
+    "modified": "2026-12-24",
+    "hash": "394386236c7681e1f7cdd011bbb2cc439cc4cad1"
   }
 }

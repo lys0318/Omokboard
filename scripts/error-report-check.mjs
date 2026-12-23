@@ -50,7 +50,7 @@ for (const dir of ['', 'en/']) for (const f of readdirSync(new URL(dir || '.', r
   const own = [...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"[^>]*>/g)].filter((m) => !/^https?:|adfit\.js/.test(m[1]));
   check(/^\/errors\.js\?v=\d+$/.test(own[0]?.[1]) && !/defer|async|module/.test(own[0][0]), `${dir}${f}: 첫 스크립트가 errors.js가 아님 (${own[0]?.[1]})`);
 }
-check(pages === 30, `errors.js를 확인한 페이지 ${pages}개`);
+check(pages === 32, `errors.js를 확인한 페이지 ${pages}개`);
 
 if (failed) process.exit(1);
 console.log(`OK: 오류 기록, 페이지 ${pages}개`);

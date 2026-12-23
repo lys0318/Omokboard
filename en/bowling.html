@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="canonical" href="https://omokboard.com/en/bowling">
+    <link rel="alternate" hreflang="ko" href="https://omokboard.com/bowling">
+    <link rel="alternate" hreflang="en" href="https://omokboard.com/en/bowling">
+    <link rel="alternate" hreflang="x-default" href="https://omokboard.com/bowling">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-CSJW29VD6X"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('config', 'G-CSJW29VD6X', { page_location: location.origin + location.pathname, page_referrer: document.referrer.split(/[?#]/)[0] });
+    </script>
+    <title>Bowling - Free Online Game with Real Spin | Omokboard</title>
+    <meta name="description" content="Play free online bowling. Swipe in a curve or pull back to aim, add spin, and hook the ball into the pocket. Play vs AI or 2-player, 10 or 5 frames. No install.">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="en_US">
+    <meta property="og:site_name" content="오목보드">
+    <meta property="og:title" content="Bowling - Free Online Game with Real Spin | Omokboard">
+    <meta property="og:description" content="Play free online bowling. Swipe in a curve or pull back to aim, add spin, and hook the ball into the pocket. Play vs AI or 2-player, 10 or 5 frames. No install.">
+    <meta property="og:url" content="https://omokboard.com/en/bowling">
+    <meta property="og:image" content="https://omokboard.com/og/bowling.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:image" content="https://omokboard.com/og/bowling.png">
+    <meta name="twitter:title" content="Bowling - Free Online Game with Real Spin | Omokboard">
+    <meta name="twitter:description" content="Play free online bowling. Swipe in a curve or pull back to aim, add spin, and hook the ball into the pocket. Play vs AI or 2-player, 10 or 5 frames. No install.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+    <link rel="stylesheet" href="/style.css?v=21">
+    <!-- Google AdSense -->
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8051681065734198"
+     crossorigin="anonymous"></script>
+    <style>
+        /* 점수판·레인·조작 줄이 한 화면에 꽉 차게: 레인 높이는 남는 만큼, 폭은 높이의 1.18배까지 */
+        .bw-play {
+            --row: clamp(21px, min(6.2vw, 3.4svh), 32px);
+            --h: max(300px, min(100svh - var(--row) * 4.75 - 5.8rem, 170vw));
+            width: 100%; display: flex; flex-direction: column; align-items: center; gap: 0.5rem;
+        }
+        /* 레인 위를 밀어서는 페이지가 넘어가지 않으므로, 손가락으로 쓰는 기기는 재시작·나가기 버튼까지 한 화면에 */
+        @media (pointer: coarse) {
+            .bw-play { --h: max(300px, min(100svh - var(--row) * 4.75 - 9.4rem, 170vw)); }
+            .bw-play + .controls { margin-top: 0.6rem; }
+        }
+        @supports not (height: 1svh) { .bw-play { --row: 5.8vw; --h: 65vh; } }
+        .bw-lane { position: relative; width: min(100%, var(--h) * 1.18); height: var(--h); }
+        #bw-canvas { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 14px; border: var(--line); touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+        #bw-say {
+            position: absolute; left: 0; right: 0; top: 40%; text-align: center; pointer-events: none;
+            font: 400 clamp(2.4rem, 12vw, 4rem)/1 var(--font-display); color: var(--pop-yellow); -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill;
+            opacity: 0; transform: scale(0.7); transition: opacity 0.15s, transform 0.25s var(--ease-pop);
+        }
+        #bw-say.on { opacity: 1; transform: none; }
+        .bw-hud { position: absolute; left: 0; right: 0; bottom: 0.4rem; display: flex; justify-content: center; align-items: baseline; flex-wrap: wrap; gap: 0.1rem 0.6rem; pointer-events: none; }
+        .bw-hud > * { padding: 0.1rem 0.6rem; border-radius: 999px; background: rgba(16,12,10,0.78); }
+        .bw-hud > :empty { display: none; }
+        .bw-hud .status-message { font-size: 0.95rem; }
+        #bw-info { font-size: 0.82rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+        .bw-tools { display: flex; align-items: center; gap: 0.5rem; width: min(100%, max(var(--h) * 1.18, 340px)); }
+        .bw-tools button { flex: 0 1 auto; min-height: 44px; padding: 0 0.8rem; font: 800 0.9rem/1.1 var(--font-body); color: var(--text-main); background: var(--surface-2); border: var(--line); border-radius: 10px; cursor: pointer; white-space: nowrap; }
+        .bw-tools button[aria-pressed="true"] { background: var(--pop-yellow); color: var(--on-yellow); }
+        #bw-spin { flex: 1; min-width: 0; height: 44px; margin: 0; accent-color: var(--pop-yellow); }
+
+        /* 볼링장 점수판 */
+        #bw-board { width: 100%; border: 3px solid var(--ink); border-radius: 10px; overflow: hidden; background: #000; }
+        #bw-board table { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: center; font: 800 calc(var(--row) * 0.6)/1 'Arial Narrow', Arial, var(--font-body); font-variant-numeric: tabular-nums; }
+        #bw-board :is(td, th) { padding: 0; height: var(--row); border: 1.5px solid rgba(0,0,0,0.6); }
+        #bw-board thead :is(td, th) { height: calc(var(--row) * 0.72); color: #5fd6f2; font-size: 0.82em; }
+        #bw-board thead .now { background: var(--pop-yellow); color: #000; }
+        #bw-board tbody + tbody { border-top: 3px solid #000; }
+        #bw-board .p0 { --mark: #f7a23c; --sum: #d63526; --side: #a32217; }
+        #bw-board .p1 { --mark: #92d4f3; --sum: #1f62d6; --side: #173a86; }
+        #bw-board .m td { background: var(--mark); color: #1a1208; }
+        #bw-board .m td.now { background: #fff; }
+        #bw-board .m div { display: flex; justify-content: space-around; align-items: center; }
+        #bw-board .t td { background: var(--sum); color: #fff; }
+        #bw-board tbody th, #bw-board .m .sum { background: var(--side); color: #fff; font-size: 1.1em; }
+        #bw-board .on th::before { content: ''; display: block; width: 0; margin: 0 auto 4px; border: 0.4em solid transparent; border-left: 0.6em solid var(--pop-yellow); border-right: 0; }
+        #bw-board svg { width: 1.35em; height: 0.8em; fill: currentColor; }
+        #bw-board .split { outline: 2px solid currentColor; border-radius: 4px; padding: 1px 3px; }
+
+        /* 휴대폰을 눕히면 레인은 왼쪽에 화면 높이만큼, 점수판과 조작은 오른쪽 */
+        @media (orientation: landscape) and (max-height: 500px) {
+            .playing .bw-play { display: contents; --row: clamp(20px, 3vw, 28px); }
+            .playing .bw-play > * { grid-column: 2; }
+            .playing .bw-play > .bw-lane { grid-column: 1; grid-row: 1 / -1; width: min(52vw, var(--fit) * 1.18); height: var(--fit); }
+            .playing #bw-canvas { width: 100%; height: 100%; }
+            .playing .bw-tools { width: 100%; flex-wrap: wrap; }
+            .playing #bw-spin { flex-basis: 100%; }
+        }
+        @media (prefers-reduced-motion: reduce) { #bw-say { transition: none; } }
+    </style>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "VideoGame",
+          "name": "볼링 게임",
+          "description": "무료 온라인 볼링. 공에 회전을 걸어 휘게 던지고 핀 10개를 쓰러뜨린다. AI 대전(쉬움·보통·어려움), 한 기기 2인, 10프레임과 5프레임.",
+          "url": "https://omokboard.com/en/bowling",
+          "image": "https://omokboard.com/og/bowling.png",
+          "inLanguage": "ko",
+          "applicationCategory": "GameApplication",
+          "operatingSystem": "Web Browser",
+          "gamePlatform": "Web Browser",
+          "offers": { "@type": "Offer", "price": "0", "priceCurrency": "KRW" },
+          "publisher": { "@type": "Organization", "name": "오목보드", "url": "https://omokboard.com/en/" }
+        },
+        {
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+            { "@type": "ListItem", "position": 1, "name": "오목보드", "item": "https://omokboard.com/en/" },
+            { "@type": "ListItem", "position": 2, "name": "볼링 게임", "item": "https://omokboard.com/en/bowling" }
+          ]
+        }
+      ]
+    }
+    </script>
+    <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "I got a strike. Why is my score blank?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "A strike adds the pins from your next two balls, so the score is settled after you roll them. A spare waits for one ball."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why won't my ball curve?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "With Swipe, a nearly straight swipe has no spin. Bow it out in a wide arc. With Pull back, move the slider left or right."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why doesn't the ball go exactly where I aimed?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "With Pull back your hand shakes on release, by up to 6 inches (15 cm). The dotted line shows the path without the shake."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How does two-player work?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Choose 2 Players and take turns, one frame each, on the same device. 1P has the red ball and 2P the blue one, and the yellow arrow on the scoreboard shows who is up."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How long is a game?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Each ball takes about 4 seconds from release to result. Pick 5 frames for a shorter game."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does it work on a phone?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. The lane grows to fit your screen. Turn the phone sideways and the lane sits on the left with the scoreboard on the right."
+      }
+    }
+  ]
+}
+    </script>
+</head>
+<body data-cat="brain">
+    <div class="app-container">
+        <nav class="game-nav">
+            <a href="/en/" class="game-nav-brand"><span class="ko-only">오목<span class="hl">보드</span></span><span class="en-only" style="display:none;">Omok<span class="hl">board</span></span></a>
+            <a href="omok" class="game-nav-item" data-i18n="nav.omok">Omok</a>
+            <a href="connect4" class="game-nav-item" data-i18n="nav.c4">Connect 4</a>
+            <a href="reversi" class="game-nav-item" data-i18n="nav.reversi">Reversi</a>
+            <a href="dots" class="game-nav-item" data-i18n="nav.dots">Dots &amp; Boxes</a>
+            <a href="chess" class="game-nav-item" data-i18n="nav.chess">Chess</a>
+            <a href="alkkagi" class="game-nav-item" data-i18n="nav.ak">Alkkagi</a>
+            <a href="ttakji" class="game-nav-item" data-i18n="nav.ttakji">Ttakji</a>
+            <a href="yut" class="game-nav-item" data-i18n="nav.yut">Yut Nori</a>
+            <a href="sudoku" class="game-nav-item" data-i18n="nav.sudoku">Sudoku</a>
+            <a href="number-baseball" class="game-nav-item" data-i18n="nav.baseball">Number Baseball</a>
+            <a href="tictactoe" class="game-nav-item" data-i18n="nav.ttt">Tic-Tac-Toe</a>
+            <a href="bowling" class="game-nav-item active" data-i18n="nav.bowling">Bowling</a>
+            <a href="minesweeper" class="game-nav-item" data-i18n="nav.mine">Minesweeper</a>
+            <a href="2048" class="game-nav-item" data-i18n="nav.2048">2048</a>
+            <a href="ladder" class="game-nav-item" data-i18n="nav.ladder">Ladder Game</a>
+            <button id="lang-toggle" class="lang-toggle-btn" onclick="window.toggleLang()">EN</button>
+        </nav>
+
+        <header>
+            <h1><span class="ko-only">볼링</span><span class="en-only" style="display:none;">Bowling</span></h1>
+            <p class="subtitle">Bowling · <span class="ko-only">회전을 걸어 휘는 공으로 스트라이크</span><span class="en-only" style="display:none;">Curve the ball into a strike</span></p>
+        </header>
+
+        <main class="game-stage" style="width:100%;">
+            <div id="bw-mode-overlay" class="game-mode-overlay">
+                <div class="game-mode-card">
+                    <h2 class="mode-title"><span class="ko-only">볼링</span><span class="en-only" style="display:none;">Bowling</span></h2>
+                    <div id="bw-step-mode">
+                        <p class="mode-subtitle" data-i18n="mode.select">Select Game Mode</p>
+                        <div class="mode-buttons">
+                    <button class="mode-btn" id="bw-ai-btn">
+                        <span class="mode-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg></span>
+                        <span class="mode-label" data-i18n="mode.ai">vs AI</span>
+                        <span class="mode-desc" data-i18n="mode.ai.desc">Play against AI</span>
+                    </button>
+                    <button class="mode-btn" id="bw-pvp-btn">
+                        <span class="mode-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></svg></span>
+                        <span class="mode-label" data-i18n="mode.pvp">2 Players</span>
+                        <span class="mode-desc" data-i18n="mode.pvp.desc">Play with a friend</span>
+                    </button>
+                        </div>
+                        <a href="/en/" class="mode-back-btn"><span class="ko-only">← 홈으로</span><span class="en-only" style="display:none;">← Home</span></a>
+                    </div>
+                    <div id="bw-step-len" class="hidden">
+                        <p class="mode-subtitle"><span class="ko-only">몇 프레임을 칠까요?</span><span class="en-only" style="display:none;">How many frames?</span></p>
+                        <div class="mode-buttons">
+                    <button class="mode-btn" id="bw-len-10">
+                        <span class="mode-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span>
+                        <span class="mode-label"><span class="ko-only">10프레임</span><span class="en-only" style="display:none;">10 frames</span></span>
+                        <span class="mode-desc"><span class="ko-only">정식 경기 · 300점 만점</span><span class="en-only" style="display:none;">Full game · 300 max</span></span>
+                    </button>
+                    <button class="mode-btn" id="bw-len-5">
+                        <span class="mode-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></span>
+                        <span class="mode-label"><span class="ko-only">5프레임</span><span class="en-only" style="display:none;">5 frames</span></span>
+                        <span class="mode-desc"><span class="ko-only">짧은 경기 · 150점 만점</span><span class="en-only" style="display:none;">Short game · 150 max</span></span>
+                    </button>
+                        </div>
+                        <button class="mode-back-btn" id="bw-len-back" data-i18n="btn.back">← Back</button>
+                    </div>
+                    <div id="bw-step-diff" class="hidden">
+                        <p class="mode-subtitle" data-i18n="mode.diff">Select Difficulty</p>
+                        <div class="mode-buttons difficulty-buttons">
+                    <button class="mode-btn" id="bw-easy-btn">
+                        <span class="mode-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 10V9"/><path d="M16.472 15a6 6 0 01-8.943 0"/><path d="M9 10V9"/><circle cx="12" cy="12" r="10"/></svg></span>
+                        <span class="mode-label" data-i18n="mode.easy">Easy</span>
+                        <span class="mode-desc"><span class="ko-only">평균 110점</span><span class="en-only" style="display:none;">110 average</span></span>
+                    </button>
+                    <button class="mode-btn" id="bw-normal-btn">
+                        <span class="mode-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg></span>
+                        <span class="mode-label" data-i18n="mode.normal">Normal</span>
+                        <span class="mode-desc"><span class="ko-only">평균 147점</span><span class="en-only" style="display:none;">147 average</span></span>
+                    </button>
+                    <button class="mode-btn" id="bw-hard-btn">
+                        <span class="mode-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4"/></svg></span>
+                        <span class="mode-label" data-i18n="mode.hard">Hard</span>
+                        <span class="mode-desc"><span class="ko-only">평균 184점</span><span class="en-only" style="display:none;">184 average</span></span>
+                    </button>
+                        </div>
+                        <button class="mode-back-btn" id="bw-diff-back" data-i18n="btn.back">← Back</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bw-play">
+                <div id="bw-board"></div>
+                <div class="bw-lane">
+                    <canvas id="bw-canvas"></canvas>
+                    <div id="bw-say" aria-live="polite"></div>
+                    <div class="bw-hud">
+                        <div class="status-message" id="bw-status" aria-live="polite"></div>
+                        <div id="bw-info"></div>
+                    </div>
+                </div>
+                <div class="bw-tools">
+                    <button id="bw-swipe" aria-pressed="false"><span class="ko-only">휘게 밀기</span><span class="en-only" style="display:none;">Swipe</span></button>
+                    <button id="bw-pull" aria-pressed="false"><span class="ko-only">당겨서 조준</span><span class="en-only" style="display:none;">Pull back</span></button>
+                    <input id="bw-spin" type="range" min="-100" max="100" value="-50">
+                </div>
+            </div>
+
+            <div class="controls">
+                <button id="bw-reset-btn" class="btn secondary" data-i18n="btn.restart">Restart</button>
+                <button id="bw-local-leave-btn" class="btn secondary" onclick="if(confirm(window.i18n.t('game.confirmLeaveMidGame')))location.href='/'"><span class="ko-only">나가기</span><span class="en-only" style="display:none;">Leave</span></button>
+            </div>
+        </main>
+
+        <script src="/adfit.js?v=1"></script>
+
+        <section class="game-how-to">
+            <h3 data-i18n="howto.title">How to Play</h3>
+            <ul>
+                <li><strong data-i18n="howto.goal">Goal:</strong> <span class="ko-only">한 프레임씩 번갈아 쳐서 점수가 높은 사람이 승리</span><span class="en-only" style="display:none;">Take turns bowling a frame each; the higher score wins</span></li>
+                <li><strong class="ko-only">휘게 밀기:</strong><strong class="en-only" style="display:none;">Swipe:</strong> <span class="ko-only">공을 좌우로 끌어 설 자리를 정하고 핀 쪽으로 밀어 던집니다. 활처럼 휘게 밀면 그 모양대로 휘고, 빠르게 밀수록 셉니다</span><span class="en-only" style="display:none;">Drag the ball sideways to choose where to stand, then swipe toward the pins. Swipe in a curve and the ball follows it; swipe faster for more power</span></li>
+                <li><strong class="ko-only">당겨서 조준:</strong><strong class="en-only" style="display:none;">Pull back:</strong> <span class="ko-only">공을 아래로 당겼다 놓으면 반대쪽으로 나갑니다. 많이 당길수록 세고, 회전은 막대나 ← → 키로 정합니다. 공을 잡은 채 마우스 휠을 굴려도 됩니다</span><span class="en-only" style="display:none;">Pull the ball down and let go to send it the other way. Pull further for more power, and set the spin with the slider, the ← → keys, or the mouse wheel while holding the ball</span></li>
+                <li><strong class="ko-only">점수:</strong><strong class="en-only" style="display:none;">Scoring:</strong> <span class="ko-only">스트라이크는 다음 두 번, 스페어는 다음 한 번에 넘어뜨린 핀이 덤으로 붙습니다</span><span class="en-only" style="display:none;">A strike adds your next two balls as a bonus, a spare adds the next one</span></li>
+            </ul>
+        </section>
+
+        <div class="game-article">
+            <div class="ko-only">
+                <section class="info-section">
+                    <h2>점수판 읽는 법</h2>
+                    <p>한 프레임에 공을 두 번까지 굴려 핀 10개를 넘어뜨립니다. 점수판 윗줄은 던질 때마다의 결과이고, 아랫줄은 그 프레임까지 더한 점수입니다.</p>
+                    <ul class="rule-list">
+                        <li><strong>스트라이크(⧓):</strong> 첫 공에 10개를 모두 넘어뜨렸습니다. 10점에 <strong>다음 두 번</strong> 던진 핀 수를 더합니다.</li>
+                        <li><strong>스페어(/):</strong> 두 번째 공으로 남은 핀을 모두 넘어뜨렸습니다. 10점에 <strong>다음 한 번</strong> 던진 핀 수를 더합니다.</li>
+                        <li><strong>줄표(-):</strong> 하나도 못 넘어뜨렸습니다.</li>
+                        <li><strong>상자 안 숫자:</strong> 스플릿입니다. 맨 앞 핀이 넘어갔는데 남은 핀끼리 멀리 떨어져 있어 한 번에 잡기 어렵습니다.</li>
+                    </ul>
+                    <p>스트라이크를 치면 아랫줄이 바로 채워지지 않습니다. 덤이 될 다음 공을 아직 안 굴렸기 때문이고, 고장이 아닙니다. 예를 들어 1프레임 스트라이크, 2프레임에 7개와 3개(스페어), 3프레임에 9개와 0개를 치면 1프레임은 10+7+3=20점, 2프레임은 여기에 10+9를 더해 39점, 3프레임은 48점입니다.</p>
+                    <p>마지막 프레임에서 스트라이크나 스페어를 치면 덤을 채울 공을 더 굴려 모두 세 번 던집니다. 그래서 10프레임 만점은 300점, 5프레임 만점은 150점입니다.</p>
+                </section>
+
+                <section class="info-section">
+                    <h2>어디를 맞혀야 스트라이크가 나올까</h2>
+                    <p>맨 앞 1번 핀의 한가운데를 맞히면 스트라이크가 잘 나오지 않습니다. 공이 핀 사이를 곧게 갈라 양쪽 핀이 남기 때문입니다. 오목보드 볼링에서 공 한가운데가 1번 핀 한가운데에서 얼마나 옆으로 벗어나 맞았는지에 따라 2,000번씩 굴려 본 결과입니다. 거리는 1번 핀 한가운데에서 오른쪽으로 잰 것이고, 휘는 공은 왼쪽으로 휘는 공입니다(2026년 12월 24일 측정, 같은 세기).</p>
+                    <div class="table-wrap"><table>
+                        <thead><tr><th>벗어난 거리</th><th>곧은 공 스트라이크</th><th>곧은 공 평균 핀</th><th>휘는 공 스트라이크</th><th>휘는 공 평균 핀</th></tr></thead>
+                        <tbody>
+                            <tr><td>한가운데</td><td>17%</td><td>8.7</td><td>0%</td><td>7.4</td></tr>
+                            <tr><td>2.5cm</td><td>50%</td><td>9.4</td><td>29%</td><td>9.1</td></tr>
+                            <tr><td>5cm</td><td>87%</td><td>9.9</td><td>97%</td><td>10.0</td></tr>
+                            <tr><td>7.5cm</td><td>40%</td><td>9.3</td><td>99%</td><td>10.0</td></tr>
+                            <tr><td>10cm</td><td>45%</td><td>9.2</td><td>61%</td><td>9.6</td></tr>
+                            <tr><td>12.5cm</td><td>51%</td><td>9.0</td><td>44%</td><td>9.3</td></tr>
+                            <tr><td>15cm</td><td>10%</td><td>8.9</td><td>4%</td><td>8.3</td></tr>
+                            <tr><td>17.5cm</td><td>0%</td><td>7.3</td><td>0%</td><td>6.8</td></tr>
+                        </tbody>
+                    </table></div>
+                    <p>곧은 공은 5cm 옆을 정확히 맞혀야 87%이고 거기서 2.5cm만 어긋나도 절반 이하로 떨어집니다. <strong>오른쪽에서 왼쪽으로 휘어 들어가는 공은 5~7.5cm 사이가 모두 97% 이상</strong>이라 조금 빗나가도 괜찮습니다. 비스듬히 들어간 공이 핀을 옆으로 밀어 주기 때문입니다. 회전을 익히면 점수가 오르는 이유가 여기 있습니다. 왼쪽과 오른쪽을 바꿔도 결과는 같습니다.</p>
+                </section>
+
+                <section class="info-section">
+                    <h2>회전 거는 요령</h2>
+                    <ul class="rule-list">
+                        <li><strong>설 자리부터 옮기기:</strong> 왼쪽으로 휘는 공은 가운데보다 오른쪽에 서서 던집니다. 공을 좌우로 끌면 설 자리가 바뀝니다.</li>
+                        <li><strong>앞쪽은 미끄럽고 뒤쪽에서 휜다:</strong> 실제 레인처럼 앞쪽에는 기름이 있다고 보고 만들었습니다. 공은 처음 5분의 1을 거의 곧게 가다가 핀에 가까워질수록 크게 휩니다.</li>
+                        <li><strong>천천히 굴리면 더 휜다:</strong> 느린 공은 레인 위에 오래 있어서 같은 회전에도 더 많이 휩니다. 세게 던질수록 곧아집니다.</li>
+                        <li><strong>남은 핀은 곧게:</strong> 두 번째 공은 회전 없이 남은 핀을 바로 겨누는 편이 쉽습니다. 어려움 AI도 그렇게 칩니다.</li>
+                        <li><strong>거터 조심:</strong> 휘는 공은 처음에 반대쪽으로 나갔다가 돌아옵니다. 오른쪽 끝에 서서 왼쪽으로 크게 휘는 공을 천천히 던지면, 돌아오기 전에 도랑에 빠져 0점입니다.</li>
+                    </ul>
+                </section>
+
+                <section class="info-section">
+                    <h2>두 가지 던지기, 무엇이 다른가</h2>
+                    <p><strong>휘게 밀기</strong>는 손가락이 그린 모양을 읽습니다. 처음과 끝을 이은 방향이 목표가 되고, 그 사이가 활처럼 부푼 만큼 회전이 걸리며, 민 빠르기가 세기가 됩니다. 손의 떨림이 그대로 공에 실립니다. 세로로 긴 휴대폰 화면에서는 조금만 비뚤게 밀어도 크게 빗나가서, 민 방향을 조금 덜 민감하게 받습니다.</p>
+                    <p><strong>당겨서 조준</strong>은 점선으로 공이 갈 길을 앞쪽 78%까지 보여 줍니다. 대신 놓는 순간 손이 떨린 것으로 보고 겨눈 곳에서 조금 빗나가게 했습니다. 절반은 4.5cm 안에 들어오고, 가장 크게 빗나가면 15cm입니다. 이렇게 하지 않으면 한 번 찾은 자리로 똑같이 던져 거의 매번 스트라이크를 칠 수 있습니다.</p>
+                    <p>던지는 방법은 경기 중에도 언제든 바꿀 수 있고, 둘이 할 때 서로 달라도 됩니다. 마지막으로 고른 방법은 이 브라우저가 기억합니다.</p>
+                </section>
+
+                <section class="info-section">
+                    <h2>오목보드 AI는 어떻게 치나</h2>
+                    <p>AI도 사람과 같은 공과 핀으로 칩니다. 점수를 정해 놓고 맞추는 것이 아니라 설 자리, 겨눌 곳, 세기, 회전을 골라 던지고 결과는 같은 계산으로 나옵니다. 난이도는 손 떨림의 크기와 남은 핀을 노리는 솜씨로 나눕니다.</p>
+                    <ul class="rule-list">
+                        <li><strong>쉬움:</strong> 회전 없이 곧게 던지고 손이 많이 떨립니다. 남은 핀 중 맨 앞의 것만 보고 던집니다.</li>
+                        <li><strong>보통:</strong> 회전을 조금 걸고, 남은 핀을 칠 때 다섯 자리를 머릿속으로 던져 본 뒤 가장 많이 넘어가는 곳을 고릅니다.</li>
+                        <li><strong>어려움:</strong> 크게 휘는 공을 던지고 손이 덜 떨립니다. 남은 핀은 열다섯 자리를 비교합니다.</li>
+                    </ul>
+                    <div class="table-wrap"><table>
+                        <thead><tr><th>난이도</th><th>10프레임 평균</th><th>열 번 중 여덟 번</th><th>최고</th><th>스트라이크</th></tr></thead>
+                        <tbody>
+                            <tr><td>쉬움</td><td>110.7점</td><td>85~138점</td><td>190점</td><td>1.7개</td></tr>
+                            <tr><td>보통</td><td>146.7점</td><td>118~177점</td><td>233점</td><td>2.9개</td></tr>
+                            <tr><td>어려움</td><td>184.3점</td><td>150~221점</td><td>280점</td><td>4.9개</td></tr>
+                        </tbody>
+                    </table></div>
+                    <p>난이도마다 1,000경기씩 친 기록입니다(2026년 12월 24일). 같은 기록을 짝지어 보면 어려움은 보통을 852승 6무 142패로, 보통은 쉬움을 879승 6무 115패로 이겼습니다. 다른 게임의 실측은 <a href="ai-benchmarks">AI 난이도 실측 기록</a>에 있습니다.</p>
+                </section>
+
+                <section class="info-section">
+                    <h2>실제 볼링과 다른 점</h2>
+                    <p>미국볼링협회(USBC) 규격에서 파울 라인부터 1번 핀까지는 60피트(약 18.3m), 이웃한 핀 사이는 12인치(약 30cm), 레인 폭은 41~42인치입니다(<a href="https://bowl.com/getmedia/08ef148d-c0e4-4e00-9e0d-855ba4729ad5/equipment-specs-manual.pdf" rel="noopener" target="_blank">USBC 장비 규격서</a>). 오목보드는 핀 간격과 레인 폭은 그대로 두고 <strong>거리만 약 10m로 줄였습니다.</strong> 실제 거리 그대로 그리면 휴대폰에서 핀이 너무 작아집니다.</p>
+                    <p>핀과 공은 위에서 본 원으로 보고 부딪힘을 1초에 240번씩 계산합니다. 핀이 공중으로 튀어 다른 핀을 덮치는 일은 계산하지 않고, 대신 넘어진 핀은 옆으로 조금 넓어져 이웃 핀을 건드립니다. 파울 라인을 밟는 반칙도 없습니다.</p>
+                </section>
+
+                <section class="info-section">
+                    <h2>자주 묻는 질문</h2>
+                    <ul class="rule-list">
+                        <li><strong>스트라이크를 쳤는데 왜 점수가 비어 있나요?</strong> 스트라이크는 다음 두 번 던진 핀 수가 덤으로 붙어서, 그 공을 굴린 뒤에 점수가 정해집니다. 스페어는 다음 한 번을 기다립니다.</li>
+                        <li><strong>공이 휘지 않아요.</strong> 휘게 밀기에서는 직선에 가깝게 밀면 회전이 걸리지 않습니다. 활 모양으로 크게 부풀려 밀어 보세요. 당겨서 조준에서는 아래 막대를 왼쪽이나 오른쪽으로 옮기면 됩니다.</li>
+                        <li><strong>왜 겨눈 곳으로 정확히 안 가나요?</strong> 당겨서 조준은 놓는 순간 손이 떨린 만큼 최대 15cm까지 빗나갑니다. 점선은 떨림이 없을 때의 길입니다.</li>
+                        <li><strong>둘이 할 때는 어떻게 하나요?</strong> 1:1 하기를 고르고 한 기기에서 한 프레임씩 번갈아 치면 됩니다. 1P는 빨간 공, 2P는 파란 공이고 점수판의 노란 화살표가 던질 차례를 알려 줍니다.</li>
+                        <li><strong>한 경기에 얼마나 걸리나요?</strong> 공 하나가 굴러가 결과가 나오기까지 4초쯤 걸립니다. 짧게 하고 싶으면 5프레임을 고르세요.</li>
+                        <li><strong>휴대폰에서도 할 수 있나요?</strong> 네. 레인이 화면 크기에 맞춰 커집니다. 휴대폰을 눕히면 레인이 왼쪽, 점수판이 오른쪽에 놓입니다.</li>
+                    </ul>
+                </section>
+            </div>
+
+            <div class="en-only" style="display:none;">
+                <section class="info-section">
+                    <h2>How to Read the Scoreboard</h2>
+                    <p>You get up to two balls per frame to knock down 10 pins. The top row of the board shows each ball, and the bottom row shows your running total through that frame.</p>
+                    <ul class="rule-list">
+                        <li><strong>Strike (⧓):</strong> all 10 pins on the first ball. You score 10 plus the pins from your <strong>next two balls</strong>.</li>
+                        <li><strong>Spare (/):</strong> the rest of the pins on the second ball. You score 10 plus the pins from your <strong>next ball</strong>.</li>
+                        <li><strong>Dash (-):</strong> no pins.</li>
+                        <li><strong>A number in a box:</strong> a split. The head pin is gone and the pins left are far apart, so it is hard to get them all with one ball.</li>
+                    </ul>
+                    <p>After a strike the bottom row stays empty for a while. That is not a bug: the bonus balls have not been rolled yet. Say you roll a strike, then 7 and 3 (a spare), then 9 and 0. Frame 1 is 10+7+3=20, frame 2 adds 10+9 for 39, and frame 3 brings it to 48.</p>
+                    <p>A strike or spare in the last frame earns the extra balls it needs, up to three in total. That makes a perfect 10-frame game 300 points and a perfect 5-frame game 150.</p>
+                </section>
+
+                <section class="info-section">
+                    <h2>Where Do Strikes Come From?</h2>
+                    <p>Hitting the head pin dead center rarely gives you a strike. The ball splits the rack down the middle and leaves pins on both sides. We rolled 2,000 balls at each of these spots, measured from the center of the ball to the center of the head pin (December 24, 2026, same power).</p>
+                    <div class="table-wrap"><table>
+                        <thead><tr><th>Distance right of the head pin</th><th>Straight: strikes</th><th>Straight: average</th><th>Curving left: strikes</th><th>Curving left: average</th></tr></thead>
+                        <tbody>
+                            <tr><td>Dead center</td><td>17%</td><td>8.7</td><td>0%</td><td>7.4</td></tr>
+                            <tr><td>1 in (2.5 cm)</td><td>50%</td><td>9.4</td><td>29%</td><td>9.1</td></tr>
+                            <tr><td>2 in (5 cm)</td><td>87%</td><td>9.9</td><td>97%</td><td>10.0</td></tr>
+                            <tr><td>3 in (7.5 cm)</td><td>40%</td><td>9.3</td><td>99%</td><td>10.0</td></tr>
+                            <tr><td>4 in (10 cm)</td><td>45%</td><td>9.2</td><td>61%</td><td>9.6</td></tr>
+                            <tr><td>5 in (12.5 cm)</td><td>51%</td><td>9.0</td><td>44%</td><td>9.3</td></tr>
+                            <tr><td>6 in (15 cm)</td><td>10%</td><td>8.9</td><td>4%</td><td>8.3</td></tr>
+                            <tr><td>7 in (17.5 cm)</td><td>0%</td><td>7.3</td><td>0%</td><td>6.8</td></tr>
+                        </tbody>
+                    </table></div>
+                    <p>A straight ball has to hit exactly 2 inches off center for 87%, and one inch away from that it drops to half or less. <strong>A ball curving in from right to left strikes at least 97% of the time at both 2 and 3 inches</strong>, so a small miss still works. It comes in at an angle and pushes the pins sideways. That is why learning spin raises your score. Swap left and right and the results are the same.</p>
+                </section>
+
+                <section class="info-section">
+                    <h2>Tips for Spinning the Ball</h2>
+                    <ul class="rule-list">
+                        <li><strong>Move your feet first:</strong> to curve the ball left, stand right of center. Drag the ball sideways to move.</li>
+                        <li><strong>Slick up front, grippy at the back:</strong> like a real lane, the front is treated as oiled. The ball runs almost straight for the first fifth, then bends more and more as it nears the pins.</li>
+                        <li><strong>Slower balls curve more:</strong> a slow ball spends longer on the lane, so the same spin bends it further. Harder throws go straighter.</li>
+                        <li><strong>Go straight for spares:</strong> for the second ball it is easier to aim right at the pins with no spin. The Hard AI does this too.</li>
+                        <li><strong>Mind the gutter:</strong> a curving ball swings out before it comes back. Stand at the far right and throw a slow ball with lots of left spin, and it drops into the gutter before it can return, scoring 0.</li>
+                    </ul>
+                </section>
+
+                <section class="info-section">
+                    <h2>Two Ways to Throw</h2>
+                    <p><strong>Swipe</strong> reads the shape you draw. The line from start to finish sets the target, how far the middle bows out sets the spin, and your speed sets the power. Any wobble in your hand goes into the ball. On a tall phone screen a slightly crooked swipe would miss by a lot, so direction counts a little less there.</p>
+                    <p><strong>Pull back</strong> shows a dotted line for the first 78% of the ball's path. In exchange, the ball strays a little from your target, as if your hand shook on release. Half of all throws land within 1.8 inches (4.5 cm), and the worst miss is 6 inches (15 cm). Without that, one good spot would give you a strike almost every time.</p>
+                    <p>You can switch methods at any point, and two players can use different ones. This browser remembers your last choice.</p>
+                </section>
+
+                <section class="info-section">
+                    <h2>How the Omokboard AI Bowls</h2>
+                    <p>The AI uses the same ball and pins you do. It never picks a score in advance: it chooses where to stand, what to aim at, how hard to throw, and how much spin to use, and the same calculation decides the result. The levels differ in how much its hand shakes and how well it plans spares.</p>
+                    <ul class="rule-list">
+                        <li><strong>Easy:</strong> throws straight with a very shaky hand, and aims only at the front pin left standing.</li>
+                        <li><strong>Normal:</strong> adds a little spin. For spares it tries five spots in its head and picks the one that drops the most pins.</li>
+                        <li><strong>Hard:</strong> throws a big curve with a steadier hand, and compares fifteen spots for spares.</li>
+                    </ul>
+                    <div class="table-wrap"><table>
+                        <thead><tr><th>Level</th><th>10-frame average</th><th>Middle 80%</th><th>Best</th><th>Strikes</th></tr></thead>
+                        <tbody>
+                            <tr><td>Easy</td><td>110.7</td><td>85 to 138</td><td>190</td><td>1.7</td></tr>
+                            <tr><td>Normal</td><td>146.7</td><td>118 to 177</td><td>233</td><td>2.9</td></tr>
+                            <tr><td>Hard</td><td>184.3</td><td>150 to 221</td><td>280</td><td>4.9</td></tr>
+                        </tbody>
+                    </table></div>
+                    <p>Each level bowled 1,000 games (December 24, 2026). Pairing those games up, Hard beat Normal 852 to 142 with 6 draws, and Normal beat Easy 879 to 115 with 6 draws. Measurements for the other games are in the <a href="ai-benchmarks">AI difficulty benchmarks</a>.</p>
+                </section>
+
+                <section class="info-section">
+                    <h2>What Is Different From Real Bowling</h2>
+                    <p>United States Bowling Congress rules put the head pin 60 feet from the foul line, neighboring pins 12 inches apart, and the lane 41 to 42 inches wide (<a href="https://bowl.com/getmedia/08ef148d-c0e4-4e00-9e0d-855ba4729ad5/equipment-specs-manual.pdf" rel="noopener" target="_blank">USBC equipment specifications</a>). Omokboard keeps the pin spacing and lane width but <strong>shortens the distance to about 33 feet</strong>. At full length the pins would be tiny on a phone.</p>
+                    <p>Seen from above, the ball and pins are circles, and collisions are worked out 240 times a second. Pins do not fly through the air into other pins. Instead, a fallen pin takes up a bit more room and can clip its neighbors. There are no fouls for crossing the line.</p>
+                </section>
+
+                <section class="info-section">
+                    <h2>FAQ</h2>
+                    <ul class="rule-list">
+                        <li><strong>I got a strike. Why is my score blank?</strong> A strike adds the pins from your next two balls, so the score is settled after you roll them. A spare waits for one ball.</li>
+                        <li><strong>Why won't my ball curve?</strong> With Swipe, a nearly straight swipe has no spin. Bow it out in a wide arc. With Pull back, move the slider left or right.</li>
+                        <li><strong>Why doesn't the ball go exactly where I aimed?</strong> With Pull back your hand shakes on release, by up to 6 inches (15 cm). The dotted line shows the path without the shake.</li>
+                        <li><strong>How does two-player work?</strong> Choose 2 Players and take turns, one frame each, on the same device. 1P has the red ball and 2P the blue one, and the yellow arrow on the scoreboard shows who is up.</li>
+                        <li><strong>How long is a game?</strong> Each ball takes about 4 seconds from release to result. Pick 5 frames for a shorter game.</li>
+                        <li><strong>Does it work on a phone?</strong> Yes. The lane grows to fit your screen. Turn the phone sideways and the lane sits on the left with the scoreboard on the right.</li>
+                    </ul>
+                </section>
+            </div>
+        </div>
+
+        <footer>
+            <nav class="footer-nav">
+                <a href="/en/" data-i18n="footer.home">Home</a>
+                <span class="footer-sep">·</span>
+                <a href="about" data-i18n="footer.about">About</a>
+                <span class="footer-sep">·</span>
+                <a href="guides" data-i18n="footer.guides">Guides</a>
+                <span class="footer-sep">·</span>
+                <a href="contact" data-i18n="footer.contact">Contact</a>
+                <span class="footer-sep">·</span>
+                <a href="privacy" data-i18n="footer.privacy">Privacy Policy</a>
+            </nav>
+            <div class="ko-only"><div class="footer-nav"><a href="about#support">☕ 개발자에게 커피값 후원</a></div></div>
+            <p class="footer-copy" data-i18n="footer.copy">© 2026 Omokboard. All rights reserved.</p>
+        </footer>
+    </div>
+
+    <div id="bw-win-overlay" class="overlay hidden">
+        <div class="modal">
+            <h2 id="bw-win-title"></h2>
+            <p id="bw-win-desc"></p>
+            <button id="bw-modal-reset" class="btn primary large" data-i18n="btn.replay">Play Again</button>
+        </div>
+    </div>
+
+    <script src="/errors.js?v=1"></script>
+    <script src="/lang.js?v=16"></script>
+    <script type="module" src="/bowling.js?v=1"></script>
+    <script src="/replay.js?v=3" defer></script>
+    <script src="/fx.js?v=4" defer></script>
+    <script src="/analytics.js?v=2" defer></script>
+</body>
+</html>

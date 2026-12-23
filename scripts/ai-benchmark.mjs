@@ -200,9 +200,44 @@ function runTtakji(games = 1000, shots = 10000) {
   }
 }
 
+import * as Bowl from '../bowling-core.mjs';
+// 볼링: 난이도별 10프레임 점수. 서로 방해할 수 없는 경기라 따로 친 점수를 짝지어 승률을 낸다. 스트라이크 비율은 겨눈 자리에 정확히 보낸 공으로 잰다.
+function runBowling(games = 1000, balls = 2000) {
+  const down = (pins) => pins.filter((p) => p.down).length;
+  const play = (level) => {
+    const f = Bowl.newFrames(10);
+    for (let i, pins; (i = Bowl.frameNow(f)) >= 0;) {
+      pins = Bowl.freshRack(f[i]) ? Bowl.newPins() : pins.filter((p) => !p.down);
+      Bowl.roll(timed(`bowling:${level}`, () => Bowl.aim(level, pins)), pins);
+      f[i].push(down(pins));
+    }
+    return { total: Bowl.totals(f).at(-1), strikes: f.flatMap((r) => Bowl.marks(r)).filter((m) => m === 'X').length };
+  };
+  const res = {};
+  for (const level of ['easy', 'normal', 'hard']) {
+    const g = res[level] = Array.from({ length: games }, () => play(level)), mean = (k) => g.reduce((a, x) => a + x[k], 0) / games;
+    const sorted = g.map((x) => x.total).sort((a, b) => a - b);
+    console.log(`bowling   ${level.padEnd(6)} 평균 ${mean('total').toFixed(1)}점, 가운데 80% ${sorted[games * 0.1]}~${sorted[games * 0.9]}점, 최고 ${sorted.at(-1)}점, 스트라이크 ${mean('strikes').toFixed(1)}개 (${games}경기)`);
+  }
+  for (const [a, b] of [['hard', 'normal'], ['normal', 'easy'], ['hard', 'easy']]) {
+    const r = [0, 0, 0];
+    res[a].forEach((x, i) => { const d = x.total - res[b][i].total; r[d > 0 ? 0 : d ? 2 : 1]++; });
+    console.log(`bowling   ${a.padEnd(6)} vs ${b.padEnd(6)} ${r[0]}승 ${r[1]}무 ${r[2]}패 (${games}경기)`);
+  }
+  for (const [label, spin, x] of [['회전 없음', 0, 4], ['왼쪽 회전 80', -0.8, 11]]) {
+    const row = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((to) => {
+      let strikes = 0, sum = 0;
+      for (let i = 0; i < balls; i++) { const pins = Bowl.newPins(); Bowl.roll({ x, to, v: 280, spin }, pins); const n = down(pins); sum += n; strikes += n === 10; }
+      return `${to}인치 ${(strikes / balls * 100).toFixed(0)}%/${(sum / balls).toFixed(1)}개`;
+    });
+    console.log(`bowling   ${label}, 앞핀 가운데에서 벗어난 거리별 스트라이크/평균: ${row.join(', ')} (${balls}번씩)`);
+  }
+}
+
 const want = process.argv.slice(2);
 if (!want.length || want.includes('baseball')) runBaseball();
 if (!want.length || want.includes('ttakji')) runTtakji();
+if (!want.length || want.includes('bowling')) runBowling();
 const games = {
   omok: () => [gomokuGame(load(['script.js'], 'OmokGame'), 15, ['black', 'white'], 'omok'), ['black', 'white'], 20],
   connect4: () => [gomokuGame(load(['connect4.js'], 'Connect4'), 15, ['red', 'yellow'], 'connect4'), ['red', 'yellow'], 20],

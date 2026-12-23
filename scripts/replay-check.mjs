@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import * as alkkagiCore from '../alkkagi-core.mjs';
 import * as ttakjiCore from '../ttakji-core.mjs';
+import * as Bowl from '../bowling-core.mjs';
 import * as yutRules from '../yut-rules.mjs';
 
 const read = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
@@ -24,6 +25,7 @@ const GAMES = [
   ['number-baseball', 'number-baseball.js', 'baseballGame', 'bb-mode-overlay', 'bb-reset-btn', 'bb-modal-reset', { mode: 'ai', difficulty: 'hard', digits: 3, phase: 'playing', mySecret: '123', history: [1] }, ['ai'], ['bb-ai-btn', 'bb-d4-btn']],
   ['sudoku', 'sudoku.js', 'sudokuGame', 'sudoku-mode-overlay', 'sudoku-reset-btn', 'sudoku-modal-reset', { mode: 'solo', vsAI: false, difficulty: 'hard' }, ['hard'], ['sudoku-ai-btn']],
   ['minesweeper', 'minesweeper.js', 'mineGame', 'mine-mode-overlay', 'mine-reset-btn', 'mine-modal-reset', { difficulty: 'hard' }, ['hard']],
+  ['bowling', 'bowling.js', 'bowlingGame', 'bw-mode-overlay', 'bw-reset-btn', 'bw-modal-reset', { mode: 'ai', difficulty: 'hard', frames: 5 }, ['ai'], ['bw-ai-btn', 'bw-len-10']],
 ];
 
 class El {
@@ -53,7 +55,7 @@ function open(file, code, name, state) {
     querySelectorAll: (sel) => made.filter((e) => e.classList.contains(sel.slice(1))),
     createElement: () => { const e = new El(); made.push(e); return e; } };
   const window = { i18n: { t: (k) => k, getLang: () => (file.startsWith('en/') ? 'en' : 'ko') }, addEventListener() {}, location: {} };
-  const ctx = vm.createContext({ ...alkkagiCore, ...ttakjiCore, ...yutRules, console, document, window, Date, setInterval: () => 1, clearInterval() {},
+  const ctx = vm.createContext({ ...alkkagiCore, ...ttakjiCore, ...yutRules, Bowl, console, document, window, Date, setInterval: () => 1, clearInterval() {},
     setTimeout() {}, clearTimeout() {}, requestAnimationFrame: () => 1, cancelAnimationFrame() {} });
   vm.runInContext(read(code).replace(/^import .*$/gm, '').replace(/^export /gm, '').replace(/^window\.\w+ = new (\w+)\(\);/m, 'globalThis.Game = $1;'), ctx);
   const hub = html.match(/<script>(\s*window\.tttHub = [\s\S]*?)<\/script>/)?.[1];

@@ -7,7 +7,7 @@ const read = (f) => readFileSync(new URL(f, root), 'utf8');
 const pages = readdirSync(root).filter((f) => f.endsWith('.html')); // 루트의 한국어 원본만 (en/, dist/ 제외)
 const GAMES = {
   trad: ['yut', 'alkkagi', 'ttakji'],
-  brain: ['omok', 'chess', 'reversi', 'connect4', 'dots', 'tictactoe'],
+  brain: ['omok', 'chess', 'reversi', 'connect4', 'dots', 'tictactoe', 'bowling'],
   solo: ['number-baseball', 'sudoku', 'minesweeper', '2048', 'ladder'],
 };
 
