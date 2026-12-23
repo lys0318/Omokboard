@@ -4,7 +4,7 @@
   "private": true,
   "description": "오목보드 - 무료 온라인 보드게임 (Cloudflare Workers static assets)",
   "scripts": {
-    "check": "vitest run && node scripts/design-check.mjs && node scripts/fx-check.mjs && node scripts/online-result-check.mjs && node scripts/online-room-check.mjs && node scripts/replay-check.mjs && node scripts/resume-check.mjs && node scripts/yut-engine-check.mjs && node scripts/ttakji-check.mjs",
+    "check": "vitest run && node scripts/design-check.mjs && node scripts/fx-check.mjs && node scripts/error-report-check.mjs && node scripts/online-result-check.mjs && node scripts/online-room-check.mjs && node scripts/replay-check.mjs && node scripts/resume-check.mjs && node scripts/yut-engine-check.mjs && node scripts/ttakji-check.mjs",
     "build": "node scripts/build-dist.mjs && npm run check",
     "dev": "node scripts/build-dist.mjs && wrangler dev",
     "smoke": "node scripts/smoke.mjs",
