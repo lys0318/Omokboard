@@ -200,6 +200,9 @@ async function open(browser, path, bad) {
   const p = await ctx.newPage();
   p.setDefaultTimeout(30000); // 배터리로 도는 노트북은 여러 화면을 여는 데 8초를 넘긴다
   p.on('pageerror', (e) => bad.push(`오류: ${e.message}`));
+  const api = (r) => r.url().startsWith(`${base}/api/`); // 화면에는 "방 생성에 실패했습니다"만 나오므로 이유를 남긴다
+  p.on('response', async (r) => { if (api(r) && r.status() >= 400) bad.push(`서버 응답 ${r.status()}: ${(await r.text().catch(() => '')).slice(0, 200)}`); });
+  p.on('requestfailed', (r) => { if (api(r)) bad.push(`서버에 닿지 못함: ${r.failure()?.errorText}`); });
   p.on('websocket', (w) => w.on('framereceived', (f) => { const m = JSON.parse(f.payload); if (m.type === 'rejected' || m.type === 'error') bad.push(`서버가 거절: ${m.reason ?? m.code}`); }));
   await p.goto(base + path, { waitUntil: 'load' });
   const twice = Object.entries(await p.evaluate(() => window.bot.made)).filter(([, n]) => n > 1);
