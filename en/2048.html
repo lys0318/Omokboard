@@ -41,6 +41,8 @@
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8051681065734198"
      crossorigin="anonymous"></script>
     <style>
+        /* 이 페이지는 모드 선택 창(h2)이 없어 "게임 방법"이 h2다. 모양은 style.css의 .game-how-to h3와 같게 */
+        .game-how-to h2 { font-family: var(--font-display); font-size: 1.05rem; font-weight: 400; color: var(--text-main); letter-spacing: 0.02em; margin-bottom: 0.7rem; }
         .g2048-scores { display: flex; gap: 0.8rem; }
         .g2048-box {
             background: rgba(255,255,255,0.06);
@@ -50,7 +52,7 @@
             text-align: center;
             min-width: 80px;
         }
-        .g2048-box-label { font-size: 0.65rem; font-weight: 700; color: var(--text-muted); letter-spacing: 0.05em; }
+        .g2048-box-label { font-size: 0.7rem; font-weight: 700; color: var(--text-muted); letter-spacing: 0.05em; }
         .g2048-box-value { font-size: 1.3rem; font-weight: 800; color: var(--text-main); }
         .g2048-board {
             display: grid;
@@ -221,7 +223,7 @@
         <script src="/adfit.js?v=1"></script>
 
         <section class="game-how-to">
-            <h3 data-i18n="howto.title">How to Play</h3>
+            <h2 data-i18n="howto.title">How to Play</h2>
             <ul>
                 <li><strong data-i18n="howto.goal">Goal:</strong> <span class="ko-only">같은 숫자의 타일 두 개를 합쳐 더 큰 숫자를 만들고, 2048 타일을 만들면 승리</span><span class="en-only" style="display:none;">Combine two tiles with the same number to make a bigger one. Reach the 2048 tile to win</span></li>
                 <li><strong data-i18n="howto.controls">Controls:</strong> <span class="ko-only">방향키(↑↓←→)를 누르거나 화면을 스와이프하면 모든 타일이 그 방향으로 밀리며 같은 숫자끼리 합쳐집니다</span><span class="en-only" style="display:none;">Press an arrow key or swipe, and every tile slides that direction, and matching numbers merge</span></li>
