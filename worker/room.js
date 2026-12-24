@@ -3,7 +3,7 @@ import * as BB from './baseball.mjs';
 import * as TJ from './ttakji.mjs';
 import * as YUT from './yut.mjs';
 import * as YutRoom from './yut-room.js';
-import { boardMove, initialMarbles } from './board-moves.mjs';
+import { boardMove, initialBowling, initialMarbles } from './board-moves.mjs';
 
 export const GRACE_MS = 120_000; // 재접속 유예 2분
 export const ROOM_TTL_MS = 1_800_000; // 방 유지 30분
@@ -11,6 +11,12 @@ const TURN_TIME_MS = 30_000; // 턴 제한 시간 (로컬/AI 모드와 동일)
 // 시간 초과 시 "턴만 넘기기"가 게임 규칙과 맞는 게임만 켠다.
 // 체스처럼 매 턴 반드시 기물을 움직여야 하는 게임은 턴만 건너뛰면 규칙이 깨진다.
 const TURN_TIMER_GAMES = new Set(['omok']);
+
+// 첫 수 전부터 판이 정해져 있는 게임의 시작 상태. from: 방장이 고른 설정이나 지난 판
+const startState = (gameId, from) => gameId === BB.GAME_ID ? BB.initialState(from?.digits)
+  : gameId === TJ.GAME_ID ? TJ.initialState()
+  : gameId === 'alkkagi' ? initialMarbles(from?.variant)
+  : gameId === 'bowling' ? initialBowling(from.frames) : null;
 
 // 자동 시간 초과는 실제 플레이가 아니므로 방 수명을 연장하지 않는다.
 export function activity(now = Date.now()) {
@@ -234,9 +240,7 @@ export class RoomDO {
     const room = await this.ctx.storage.get(['players', 'gameId', 'state']);
     const players = room.get('players');
     if (players) players[color] = null; // 자리 즉시 비움 — webSocketClose가 유예 처리를 하지 않도록
-    // 숫자야구는 새 상대가 와도 같은 자릿수로 시작해야 하므로 자릿수를 남긴다.
-    const bb = room.get('gameId') === BB.GAME_ID;
-    const tj = room.get('gameId') === TJ.GAME_ID;
+    const state = startState(room.get('gameId'), room.get('state')); // 방장이 고른 설정(자릿수·프레임 수 등)은 남긴다
 
     await this.ctx.storage.put({
       players,
@@ -244,7 +248,7 @@ export class RoomDO {
       result: null, turnRemaining: null, pending: null,
       turn: 'black',
       seq: 0,
-      state: bb ? BB.initialState(room.get('state')?.digits) : tj ? TJ.initialState() : room.get('gameId') === 'alkkagi' ? initialMarbles(room.get('state')?.variant) : null,
+      state,
       first: 'black',
       secrets: {},
       rematchReady: {},
@@ -256,7 +260,8 @@ export class RoomDO {
 
     for (const other of this.ctx.getWebSockets()) {
       if (other === ws) continue;
-      this.send(other, { type: 'status', status: 'waiting', reason: 'OPPONENT_LEFT_ROOM' });
+      // 볼링은 핀 자리가 판마다 달라, 남은 사람도 새 상대와 같은 판을 받아야 한다
+      this.send(other, { type: 'status', status: 'waiting', reason: 'OPPONENT_LEFT_ROOM', ...(state && { state, turn: 'black', seq: 0 }) });
     }
     ws.close(1000, 'LEFT'); // 클라이언트가 이 사유를 보면 재접속을 시도하지 않는다
   }
@@ -278,13 +283,13 @@ export class RoomDO {
 
       if (bothReady) {
         // 숫자야구: 자릿수는 그대로, 선공은 판마다 바꾸고, 지난 판 숫자는 지운다.
-        // 딱지치기: 5:5로 돌아가고 선공은 판마다 바꾼다(선공은 상태 밖 first에 둔다).
+        // 딱지치기·볼링: 처음 판으로 돌아가고 선공은 판마다 바꾼다(선공은 상태 밖 first에 둔다).
         const bb = room.get('gameId') === BB.GAME_ID;
-        const tj = room.get('gameId') === TJ.GAME_ID;
+        const swap = bb || room.get('gameId') === TJ.GAME_ID || room.get('gameId') === 'bowling';
         const prev = room.get('state');
         const prevFirst = bb ? prev?.first : (room.get('first') ?? 'black');
-        const first = (bb || tj) && prevFirst === 'black' ? 'white' : 'black';
-        const state = bb ? BB.initialState(prev?.digits, first) : tj ? TJ.initialState() : room.get('gameId') === 'alkkagi' ? initialMarbles(prev?.variant) : null;
+        const first = swap && prevFirst === 'black' ? 'white' : 'black';
+        const state = bb ? BB.initialState(prev?.digits, first) : startState(room.get('gameId'), prev);
         // 이미 신청한 사람이 끊겼다면 새 판도 그 사람이 돌아올 때까지 멈춘다.
         const status = players.black.connected && players.white.connected ? 'playing' : 'paused';
         const graceDeadline = status === 'paused' ? Date.now() + GRACE_MS : null;
@@ -547,9 +552,7 @@ export class RoomDO {
       // 장애물처럼 방장이 시작 전에 고른 설정은 첫 수 전에도 입장한 쪽에
       // 전달돼야 한다 — 없으면 기존 게임과 동일하게 null.
       // 숫자야구는 클라이언트가 보낸 값 중 자릿수만 쓴다(단계·기록은 서버가 정한다).
-      state: gameId === BB.GAME_ID ? BB.initialState(initialState?.digits)
-        : gameId === TJ.GAME_ID ? TJ.initialState()
-        : gameId === YUT.GAME_ID ? YUT.lobbyState(initialState?.rule) : gameId === 'alkkagi' ? initialMarbles(initialState?.variant) : null,
+      state: gameId === YUT.GAME_ID ? YUT.lobbyState(initialState?.rule) : startState(gameId, initialState),
       players: gameId === YUT.GAME_ID ? YUT.emptyPlayers(token) : { black: { token, connected: false }, white: null },
       // 윷놀이: 방장이 고른 규칙(기본/도깨비). 판 시작·재대결 상태를 만들 때 쓴다.
       ...(gameId === YUT.GAME_ID && { rule: YUT.lobbyState(initialState?.rule).rule }),

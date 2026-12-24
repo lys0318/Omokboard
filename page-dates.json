@@ -6,8 +6,8 @@
   },
   "index": {
     "published": "2026-03-17",
-    "modified": "2026-12-24",
-    "hash": "34a784efc9744cba64eb226aa917b0b4922382a1"
+    "modified": "2026-12-25",
+    "hash": "b7c5f396901f716c88b8fa0bab72c0d52b8c5665"
   },
   "omok": {
     "published": "2026-04-21",
@@ -71,8 +71,8 @@
   },
   "free-board-games": {
     "published": "2026-07-16",
-    "modified": "2026-12-24",
-    "hash": "f79f8f9597207bedf670bfea4156a00dabbe93e8"
+    "modified": "2026-12-25",
+    "hash": "d7368d7782c165b5f9620a6f70ad22eeeecfa1d4"
   },
   "omok-history": {
     "published": "2026-09-07",
@@ -81,13 +81,13 @@
   },
   "online-play-guide": {
     "published": "2026-09-07",
-    "modified": "2026-12-24",
-    "hash": "3ea798795da2cb1373fcc957bd260b98e6c86ed0"
+    "modified": "2026-12-25",
+    "hash": "d9308f7d14b245e5ce357765081f8b98ed5496fa"
   },
   "about": {
     "published": "2026-04-21",
-    "modified": "2026-12-24",
-    "hash": "b3d85f3e14d1d25a71e3334598e5447160884d80"
+    "modified": "2026-12-25",
+    "hash": "6386bba262553b411bd34d8eb564a00a4da732e2"
   },
   "contact": {
     "published": "2026-04-26",
@@ -126,7 +126,7 @@
   },
   "bowling": {
     "published": "2026-12-24",
-    "modified": "2026-12-24",
-    "hash": "394386236c7681e1f7cdd011bbb2cc439cc4cad1"
+    "modified": "2026-12-25",
+    "hash": "64a9175ad10e4057b8f57441c5d0124852a84e6a"
   }
 }

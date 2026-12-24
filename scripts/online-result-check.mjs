@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import * as alkkagiCore from '../alkkagi-core.mjs';
 import * as yutRules from '../yut-rules.mjs';
+import * as Bowl from '../bowling-core.mjs';
 
 const read = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const fx = vm.createContext({ console });
@@ -23,12 +24,16 @@ const GAMES = {
   'ultimate.js': (g, first) => g.handleWin(first ? 'X' : 'O', { remote: true }),
   'alkkagi.js': (g, first) => { g.marbles = [{ color: first ? 'red' : 'blue', alive: true }]; g.checkWin(); },
   'yut.js': (g, first) => { g.order = ['p1', 'p2']; g.players = { p1: { done: first ? 4 : 0 }, p2: { done: first ? 0 : 4 } }; g.checkWin(); },
+  'bowling.js': (g, first) => { // 빨강(0)이 방장이자 AI 대전의 사람
+    Object.assign(g, { mode: g.gameMode, frames: 5, ball: {}, timers: [], $: (id) => (id === 'bw-win-title' ? g.winTitle : g.winDesc), loop() {}, score: (who) => (who === 0) === first ? 150 : 100 });
+    g.finish();
+  },
 };
 
 const el = () => ({ textContent: '', style: {}, classList: { add() {}, remove() {}, toggle() {} } });
 function titleOf(file, lang, mode, myColor, first) {
   const ctx = vm.createContext({
-    ...alkkagiCore, ...yutRules, console, clearInterval() {}, setTimeout: (f) => f(), document: { querySelector: () => null },
+    ...alkkagiCore, ...yutRules, Bowl, console, clearInterval() {}, setTimeout: (f) => f(), document: { querySelector: () => null },
     window: { i18n: { t: (k) => TEXT[lang][k] ?? k, getLang: () => lang } },
   });
   vm.runInContext(read(file).replace(/^import .*$/gm, '').replace(/^export /gm, '')

@@ -1,6 +1,6 @@
 // 방 생성·연결·메시지에 공통으로 적용하는 상한과 형식.
 const GAMES = new Set(['omok', 'connect4', 'reversi', 'dots', 'chess', 'tictactoe',
-  'ultimate', 'alkkagi', 'number-baseball', 'ttakji', 'yut']);
+  'ultimate', 'alkkagi', 'number-baseball', 'ttakji', 'yut', 'bowling']);
 const MAX_CREATE = 8192;
 const MAX_MESSAGE = 16384;
 const encoder = new TextEncoder();
@@ -27,6 +27,7 @@ export async function readRoom(request) {
   const room = { gameId };
   if (gameId === 'alkkagi') room.initialState = { variant: initialState?.variant === 'extreme' ? 'extreme' : 'classic' };
   if (gameId === 'yut') room.initialState = { rule: initialState?.rule === 'dokkaebi' ? 'dokkaebi' : 'basic' };
+  if (gameId === 'bowling') room.initialState = { frames: initialState?.frames === 5 ? 5 : 10 };
   if (gameId === 'number-baseball') room.initialState = { digits: initialState?.digits === 4 ? 4 : 3 };
   return room;
 }

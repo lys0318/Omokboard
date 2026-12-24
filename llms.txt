@@ -15,7 +15,7 @@
 - [숫자야구](https://omokboard.com/number-baseball): 1~9 중 서로 다른 숫자로 된 3·4자리 숫자를 스트라이크·볼 판정으로 맞히기. 혼자·AI 대결·온라인(서버 판정)
 - [스도쿠](https://omokboard.com/sudoku): 유일해가 보장된 9×9 숫자 퍼즐, 난이도별 및 1:1·AI 대결 모드
 - [틱택토](https://omokboard.com/tictactoe): 기본 3×3과 9개 보드의 얼티메이트 틱택토
-- [볼링](https://omokboard.com/bowling): 공에 회전을 걸어 핀 10개를 쓰러뜨리기. AI·2인, 10프레임·5프레임, 맞힌 자리별 스트라이크 확률과 AI 난이도별 평균 점수 공개
+- [볼링](https://omokboard.com/bowling): 공에 회전을 걸어 핀 10개를 쓰러뜨리기. AI·2인·온라인(서버 판정), 10프레임·5프레임, 맞힌 자리별 스트라이크 확률과 AI 난이도별 평균 점수 공개
 - [지뢰찾기](https://omokboard.com/minesweeper): 지뢰를 피해 칸을 여는 퍼즐, 쉬움·보통·어려움 3단계
 - [2048](https://omokboard.com/2048): 같은 숫자 타일을 합쳐 2048을 만드는 퍼즐
 - [사다리타기](https://omokboard.com/ladder): 2~6명, 무작위 사다리로 당첨자·순서·역할 정하기
@@ -48,7 +48,7 @@
 - [Number Baseball (Bulls and Cows)](https://omokboard.com/en/number-baseball): crack a hidden 3- or 4-digit number from strike and ball clues; solo, vs AI, or online
 - [Sudoku](https://omokboard.com/en/sudoku): fill the 9×9 grid, unique-solution puzzles
 - [Tic-Tac-Toe](https://omokboard.com/en/tictactoe): classic 3×3 and Ultimate Tic-Tac-Toe
-- [Bowling](https://omokboard.com/en/bowling): spin the ball to hook it into the pins; vs AI or 2-player, 10 or 5 frames, with strike odds by hit position and AI average scores published
+- [Bowling](https://omokboard.com/en/bowling): spin the ball to hook it into the pins; vs AI, 2-player, or online, 10 or 5 frames, with strike odds by hit position and AI average scores published
 - [Minesweeper](https://omokboard.com/en/minesweeper): clear the grid without hitting mines
 - [2048](https://omokboard.com/en/2048): merge tiles to reach 2048
 - [Ladder Game (Amidakuji)](https://omokboard.com/en/ladder): random ladder to assign results
@@ -59,7 +59,7 @@
 - [개발 일지: 체스 AI가 한 수에 40초까지 걸리던 이유](https://omokboard.com/chess-ai-speed): 규칙 라이브러리 병목, AI 전용 계산기, perft 검증, 전후 측정값
 - [개발 일지: 알까기 마찰 계수를 고르기까지](https://omokboard.com/alkkagi-friction): 마찰 0.984→0.960, 미끄러지는 거리 계산, 온라인 동기화 방식
 - [오목의 역사와 기원](https://omokboard.com/omok-history): 오목·고모쿠·렌주의 차이와 자유 규칙에서 흑이 유리한 이유
-- [온라인 대전 이용 가이드](https://omokboard.com/online-play-guide): 6자리 방 코드로 친구와 대전하는 법, 재접속·재대결, 지원 게임 10종
+- [온라인 대전 이용 가이드](https://omokboard.com/online-play-guide): 6자리 방 코드로 친구와 대전하는 법, 재접속·재대결, 지원 게임 11종
 - [무료 온라인 보드게임 15종](https://omokboard.com/free-board-games): 15종 비교, 상황별·나이별 추천, 게임마다 쓰는 사고 능력
 
 ## Guides and Articles (English)

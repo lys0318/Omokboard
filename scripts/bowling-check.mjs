@@ -30,6 +30,15 @@ assert.deepEqual([[], [0], [10], [10, 7], [9, 1], [10, 10]].map(B.freshRack), [t
 for (const s of [[7, 10], [4, 6], [5, 6], [2, 7], [3, 10], [3, 9, 10], [4, 6, 7, 10], [8, 10]]) assert.ok(B.isSplit(s.map((n) => n - 1)), `${s.join('-')}은 스플릿`);
 for (const s of [[10], [4, 7], [2, 8], [2, 4, 5, 8], [6, 10], [3, 6, 10], [1, 7, 10], [1, 2, 4], []]) assert.ok(!B.isSplit(s.map((n) => n - 1)), `${s.join('-')}은 스플릿 아님`);
 
+// 던진 결과를 기록에 적기: 서버와 화면이 함께 쓴다
+{
+  const me = { f: B.newFrames(5), splits: [] }, stand = (...up) => B.newPins(() => 0.5).map((p) => ({ ...p, down: !up.includes(p.i + 1) }));
+  assert.deepEqual(B.record(me, stand(7, 10)), { n: 8, mark: '8', split: true, done: false });
+  assert.deepEqual(B.record(me, stand(7, 10).filter((p) => !p.down).map((p) => ({ ...p, down: true }))), { n: 2, mark: '/', split: false, done: true });
+  assert.deepEqual(B.record(me, stand()), { n: 10, mark: 'X', split: false, done: true });
+  assert.deepEqual(me, { f: [[8, 2], [10], [], [], []], splits: ['0.0'] });
+}
+
 // ── 물리 ──
 // 온라인에서 서버와 브라우저가 같은 답을 내려면 사칙연산과 제곱근만 써야 한다(나머지는 엔진마다 끝자리가 다를 수 있다)
 const code = readFileSync(new URL('../bowling-core.mjs', import.meta.url), 'utf8').replace(/\/\/.*$/gm, '');

@@ -227,6 +227,8 @@
         ack(session, msg.seq);
         if (msg.result) setStatus(session, 'finished', msg);
         else game.startTimer?.();
+        // 결과를 서버가 정하는 게임(볼링): 연출이 끝나면 보여 줄 판을 건넨다
+        if (msg.move?.by === session.color) adapter.confirm?.(game, { ...msg.move.state, turn: msg.turn });
         // 내가 둔 수가 되돌아온 경우엔 이미 화면에 반영돼 있다. 그래도 서버와 어긋났으면 서버 판으로 맞춘다
         if (msg.move?.by === session.color && (session.gameId === 'alkkagi'
             || (msg.seq === session.seq && adapter.differs?.(game, { ...msg.move.state, turn: msg.turn })))) {
@@ -287,7 +289,8 @@
         }
         if (msg.reason === 'ROOM_EXPIRED') session.closedByUs = true;
         // 윷·딱지 연출 도중 끊기면 마지막 확정 판에서 동일한 서버 난수로 이어 간다.
-        if (msg.status === 'playing' && msg.state) {
+        // 상대가 방을 떠났을 때는 새 상대도 받을 시작 판이 온다.
+        if (msg.state && msg.status !== 'paused') {
           session.seq = msg.seq;
           adapter.restore(game, { ...msg.state, turn: msg.turn });
         }

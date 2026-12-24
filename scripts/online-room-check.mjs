@@ -18,6 +18,7 @@ const GAMES = [
   ['number-baseball', 'number-baseball', 'baseballGame', '', ['bb-reset-btn', 'bb-local-leave-btn'], 'bb-win-overlay', { digits: 4 }],
   ['tictactoe', 'tictactoe', 'tttGame', '', ['ttt-reset-btn', 'ttt-local-leave-btn'], 'ttt-win-overlay'],
   ['tictactoe', 'ultimate', 'uttGame', 'uttt-', ['uttt-reset-btn', 'uttt-local-leave-btn'], 'uttt-win-overlay'],
+  ['bowling', 'bowling', 'bowlingGame', '', ['bw-reset-btn', 'bw-local-leave-btn'], 'bw-win-overlay', { frames: 5 }],
   ['yut', 'yut', 'yutGame', '', ['yut-reset-btn', 'yut-local-leave-btn'], 'yut-win-overlay', { rule: 'dokkaebi' }],
 ];
 const MODAL_RESET = { 'win-overlay': 'modal-reset-btn' };
@@ -43,7 +44,7 @@ function open(file, search, info) {
     els[tag.match(/\bid="([^"]+)"/)[1]] = new El(tag.match(/\bclass="([^"]*)"/)?.[1]);
   }
   const calls = { start: [], session: [], confirm: true, copied: null, timers: [], shared: [] };
-  const makeGame = () => ({ hooks: {}, variant: 'extreme', rule: 'dokkaebi', modes: [],
+  const makeGame = () => ({ hooks: {}, variant: 'extreme', rule: 'dokkaebi', frames: 5, modes: [],
     startGame(m) { this.modes.push(m); }, setColor(c) { this.setTo = c; }, showModeScreen() {} });
   const win = { i18n: { t: (k) => k, getLang: () => 'ko' }, OmokboardAdapters: {} };
   for (const [, id, name] of GAMES) { win[name] = makeGame(); win.OmokboardAdapters[id] = { id }; }
@@ -83,6 +84,7 @@ for (const dir of ['', 'en/']) for (const [page, gameId, name, prefix, hide, ove
     const p = open(file, '', null), { els, calls, win } = p, game = win[name];
     const el = (id) => els[prefix + id], hidden = (id) => els[id].classList.contains('hidden');
     if (gameId === 'number-baseball') game.hooks.onlineCreate(4); // 자릿수를 고른 뒤 게임이 부른다
+    else if (gameId === 'bowling') game.hooks.onlineCreate(); // 프레임 수를 고른 뒤
     else el('online-create-btn').click();
     eq('start 횟수', calls.start.length, 1);
     const o = calls.start[0], ui = o.ui;
@@ -104,7 +106,7 @@ for (const dir of ['', 'en/']) for (const [page, gameId, name, prefix, hide, ove
     for (const seat of ['black', 'white']) {
       game.myColor = seat; ui.onColor(seat); // 순서는 multiplayer.js와 같다
       if (['ttakji', 'number-baseball'].includes(gameId)) eq('내 색', game.setTo, seat);
-      else eq(`내 색 ${seat}`, [hidden(prefix + 'me-black'), hidden(prefix + 'me-white')], (seat === 'black') === (gameId !== 'chess') ? [false, true] : [true, false]);
+      else if (gameId !== 'bowling') eq(`내 색 ${seat}`, [hidden(prefix + 'me-black'), hidden(prefix + 'me-white')], (seat === 'black') === (gameId !== 'chess') ? [false, true] : [true, false]);
     }
     const two = gameId !== 'yut';
     ui.onStatus('playing', {}); eq('시작 표시', [els['room-status'].textContent, two ? els['room-count'].textContent : '2 / 2'], ['online.starting', '2 / 2']);

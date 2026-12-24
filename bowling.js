@@ -6,6 +6,7 @@ const STRIKE = '<svg viewBox="0 0 24 14" role="img" aria-label="X"><path d="M1 1
 const PIN_SHAPE = [[0, 1.05], [0.06, 1.3], [0.3, 2.4], [0.44, 2.15], [0.62, 1.05], [0.72, 0.95], [0.86, 1.3], [0.96, 0.95], [1, 0.2]]; // [높이, 반지름]
 const BALL_COLORS = [['#ffab94', '#d63526', '#5a110a'], ['#8fb8ff', '#2f6fe5', '#10265c']];
 const CAM = 330; // 눈에서 공까지의 거리
+const SEATS = ['black', 'white']; // 온라인 좌석: 방장이 빨강(0)
 
 // 공 표면의 점: 손가락 구멍 셋과 띠 무늬. 굴리면 회전이 눈에 보인다
 const ballDots = () => {
@@ -26,7 +27,10 @@ class BowlingGame {
         this.canvas.setAttribute('aria-label', this.tr('볼링 레인', 'Bowling lane'));
         this.$('bw-spin').setAttribute('aria-label', this.tr('공에 줄 회전', 'Spin'));
         this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-        this.mode = null;          // 'ai' | 'pvp'
+        this.mode = null;          // 'ai' | 'pvp' | 'online'
+        this.myColor = 'black';
+        this.inputLocked = false;  // 온라인: 내 차례가 아니면 multiplayer.js가 잠근다
+        this.hooks = {};           // 온라인: afterMove, onlineCreate
         this.difficulty = 'normal';
         this.frames = 10;
         this.aiGames = 0;          // AI 대전에서 먼저 치는 쪽을 판마다 바꾸는 데 쓴다
@@ -50,8 +54,9 @@ class BowlingGame {
         this.timers = [];
         cancelAnimationFrame(this.raf);
         this.raf = 0;
-        this.phase = 'idle';       // idle | ready | ai | roll | result | over
-        this.players = [0, 1].map(() => ({ f: Bowl.newFrames(this.frames), splits: new Set(), x: 0 }));
+        this.phase = 'idle';       // idle | ready | wait(온라인: 상대나 서버를 기다림) | ai | roll | result | over
+        this.next = null;          // 온라인: 굴러가는 공이 멈추면 보여 줄 서버의 판
+        this.players = [0, 1].map(() => ({ f: Bowl.newFrames(this.frames), splits: [], x: 0 }));
         this.who = 0;
         this.pins = Bowl.newPins();
         this.ball = Bowl.launch(0, 0, VMIN, 0);
@@ -69,7 +74,7 @@ class BowlingGame {
 
     // ── 시작 ──
     showStep(id) {
-        for (const s of ['bw-step-mode', 'bw-step-len', 'bw-step-diff']) this.$(s).classList.toggle('hidden', s !== id);
+        for (const s of ['bw-step-mode', 'bw-step-len', 'bw-step-diff', 'bw-step-online', 'bw-step-online-join']) this.$(s).classList.toggle('hidden', s !== id);
     }
 
     showModeScreen() {
@@ -87,33 +92,71 @@ class BowlingGame {
         this.beginBall();
     }
 
-    isHuman(who) { return this.mode === 'pvp' || who === 0; }
+    get seat() { return this.mode === 'online' ? SEATS.indexOf(this.myColor) : 0; } // 이 화면의 사람이 0(빨강)인가 1(파랑)인가
+    isHuman(who) { return this.mode === 'pvp' || who === this.seat; }
     get me() { return this.players[this.who]; }
     get frame() { return Bowl.frameNow(this.me.f); } // 지금 차례인 사람이 치는 프레임(0부터), 다 쳤으면 -1
 
     // 공 하나를 던질 준비. 핀이 새로 서는 차례면 10개를 다시 세운다
     beginBall() {
-        this.pins = Bowl.freshRack(this.me.f[this.frame]) ? Bowl.newPins() : this.pins.filter((p) => !p.down);
+        if (this.mode !== 'online') this.pins = Bowl.freshRack(this.me.f[this.frame]) ? Bowl.newPins() : this.pins.filter((p) => !p.down);
         this.ball = Bowl.launch(this.me.x, 0, VMIN, 0);
         this.track = [];
         this.shot = null;
         this.camY = 0; // 천천히 돌아오면 그동안 누른 자리가 어긋난다
         this.phase = 'ready';
-        if (!this.isHuman(this.who)) this.aiTurn();
+        if (!this.isHuman(this.who)) {
+            if (this.mode === 'ai') this.foeThrow(Bowl.aim(this.difficulty, this.pins), 1000);
+            else this.phase = 'wait';
+        }
         this.render();
         this.loop();
     }
 
-    aiTurn() {
+    // AI나 온라인 상대의 공: 설 자리로 옮긴 뒤 던진다
+    foeThrow(shot, ms) {
         this.phase = 'ai';
-        const s = Bowl.aim(this.difficulty, this.pins);
-        this.aiMove = { from: this.ball.x, to: s.x, t0: performance.now() };
-        this.later(() => this.throwBall(s), 1000);
+        this.aiMove = { from: this.ball.x, to: shot.x, t0: performance.now() };
+        this.later(() => this.throwBall(shot), ms);
+    }
+
+    // ── 온라인: 핀은 서버가 정한다. 던지자마자 받은 판(next)을 공이 멈춘 뒤에 보여 준다 ──
+    // multiplayer.js가 재대결·상대 나감 때 부른다
+    resetGame() { this.startGame(this.mode); }
+
+    // 서버의 판으로 맞춘다 (입장·재접속·거절·공이 멈춘 뒤). 굴러가던 공은 치운다
+    applyOnline(state) {
+        const spots = this.players.map((p) => p.x);
+        this.clear();
+        this.frames = state.frames;
+        this.players = SEATS.map((c, i) => ({ ...state[c], x: spots[i] }));
+        this.pins = state.pins;
+        this.who = SEATS.indexOf(state.turn);
+        this.currentTurn = state.turn;
+        if (this.frame < 0) this.finish();
+        else this.beginBall();
+    }
+
+    // 내 공의 결과가 왔다. 공이 이미 멈췄으면 바로 보여 준다
+    confirm(state) {
+        this.next = state;
+        this.currentTurn = state.turn;
+        if (this.phase === 'wait') this.applyOnline(state);
+    }
+
+    // 상대가 던졌다. 앞 공을 아직 보고 있으면(가려져 있던 창) 건너뛰고 따라잡는다
+    replay(shot, state) {
+        if (this.next) this.applyOnline(this.next);
+        this.next = state;
+        this.currentTurn = state.turn;
+        this.foeThrow(shot, 650);
+        this.render();
+        this.loop();
     }
 
     // ── 던지기 ──
     throwBall({ x, to, v, spin }) {
-        this.taught = true;
+        if (this.isHuman(this.who)) this.taught = true;
         this.dropGrab();
         this.aiMove = null;
         this.ball = Bowl.launch(x, to, v, spin);
@@ -175,8 +218,10 @@ class BowlingGame {
         return { x: this.ball.x, to: clamp(this.toLane(-dx, -Math.max(1, dy)), -34, 34), v: VMIN + power * (VMAX - VMIN), spin: this.spin, ok: dy > this.unit * 0.05 };
     }
 
+    get canThrow() { return this.phase === 'ready' && !(this.mode === 'online' && this.inputLocked); }
+
     onDown(e) {
-        if (this.phase !== 'ready' || !e.isPrimary || e.button) return;
+        if (!this.canThrow || !e.isPrimary || e.button) return;
         const p = this.spot(e);
         this.grab = { from: p, last: p, x: this.ball.x, throwing: false };
         this.canvas.setPointerCapture?.(e.pointerId);
@@ -206,8 +251,9 @@ class BowlingGame {
         if (!this.grab || !e.isPrimary) return;
         const { trail, aim } = this, shot = trail ? this.fromSwipe(trail) : aim?.ok ? { ...aim, to: Bowl.shake(aim.to, Bowl.PULL_SHAKE) } : null;
         this.dropGrab();
-        if (shot) this.throwBall(shot);
-        else this.draw();
+        if (!shot) return this.draw();
+        this.throwBall(shot);
+        if (this.mode === 'online') this.hooks.afterMove?.({ x: shot.x, to: shot.to, v: shot.v, spin: shot.spin });
     }
 
     // ── 움직임 ──
@@ -215,12 +261,13 @@ class BowlingGame {
         if (this.raf) return;
         let prev = performance.now();
         const tick = (now) => {
-            const dt = Math.min(0.05, (now - prev) / 1000);
+            // 온라인은 가려졌던 창이 돌아오면 그동안의 장면을 한 번에 따라잡는다
+            const dt = Math.min(this.mode === 'online' ? 9 : 0.05, (now - prev) / 1000);
             prev = now;
             this.raf = 0;
             this.advance(dt);
             this.draw();
-            if (!['ready', 'over', 'idle'].includes(this.phase) && !this.raf) this.raf = requestAnimationFrame(tick);
+            if (!['ready', 'wait', 'over', 'idle'].includes(this.phase) && !this.raf) this.raf = requestAnimationFrame(tick);
         };
         this.raf = requestAnimationFrame(tick);
     }
@@ -235,7 +282,7 @@ class BowlingGame {
             for (this.rest += dt; this.rest > DT && this.phase === 'roll'; this.rest -= DT) {
                 Bowl.step(b, this.pins, (p, power) => {
                     if (!p.down) Object.assign(p, this.fall(p)); // 처음 맞은 핀: 넘어지는 방향과 튀는 높이(보기에만 쓴다)
-                    this.clack(power);
+                    if (dt < 0.2) this.clack(power);
                 });
                 if (b.y < FAR && !b.gutter) this.track.push([b.x, b.y]);
                 if (Bowl.settled(b, this.pins)) this.finishBall();
@@ -265,17 +312,19 @@ class BowlingGame {
 
     // ── 결과 ──
     finishBall() {
-        const { f, splits } = this.me, i = this.frame, r = f[i], first = Bowl.freshRack(r), n = this.pins.filter((p) => p.down).length;
-        r.push(n);
-        const m = Bowl.marks(r).at(-1), split = first && Bowl.isSplit(this.pins.filter((p) => !p.down).map((p) => p.i));
-        if (split) splits.add(`${i}.${r.length - 1}`);
+        const { n, mark: m, split, done } = Bowl.record(this.me, this.pins);
         this.phase = 'result';
         this.say(m === 'X' ? this.tr('스트라이크!', 'Strike!') : m === '/' ? this.tr('스페어!', 'Spare!') : split ? this.tr('스플릿', 'Split')
             : n ? this.tr(`${n}개`, `${n}`) : this.ball.gutter ? this.tr('거터!', 'Gutter!') : this.tr('0개', '0'));
         this.render();
         this.later(() => {
             this.$('bw-say').classList.remove('on');
-            if (Bowl.isDone(f, i)) this.who = 1 - this.who;
+            if (this.mode === 'online') {
+                if (this.next) this.applyOnline(this.next);
+                else this.phase = 'wait'; // 서버의 답이 아직이다
+                return;
+            }
+            if (done) this.who = 1 - this.who;
             if (this.frame < 0) this.finish();
             else this.beginBall();
         }, 1250);
@@ -297,17 +346,19 @@ class BowlingGame {
         this.render();
         this.loop();
         if (this.mode === 'ai') this.aiGames++;
-        const [a, b] = [this.score(0), this.score(1)], pvp = this.mode === 'pvp';
+        const pvp = this.mode === 'pvp', a = this.score(this.seat), b = this.score(1 - this.seat); // a: 나(둘이 하기는 1P)
         this.$('bw-win-title').textContent = a === b ? this.tr('무승부', 'Draw')
             : pvp ? this.tr(`${a > b ? 1 : 2}P 승리!`, `${a > b ? 1 : 2}P Wins!`)
             : a > b ? this.tr('승리!', 'You Win!') : this.tr('패배', 'You Lose');
-        this.$('bw-win-desc').textContent = pvp ? `${a} : ${b}` : this.tr(`나 ${a}점 · AI ${b}점`, `You ${a} · AI ${b}`);
+        this.$('bw-win-desc').textContent = pvp ? `${a} : ${b}` : this.tr(`나 ${a}점 · ${this.foe} ${b}점`, `You ${a} · ${this.foe} ${b}`);
         this.later(() => this.$('bw-win-overlay').classList.remove('hidden'), 600);
+        if (this.mode === 'online') this.onGameOver?.();
     }
 
     // ── 글자 ──
+    get foe() { return this.mode === 'ai' ? 'AI' : this.tr('상대', 'Opponent'); }
     name(who) {
-        if (this.mode === 'ai') return who ? 'AI' : this.tr('나', 'You');
+        if (this.mode === 'ai' || this.mode === 'online') return who === this.seat ? this.tr('나', 'You') : this.mode === 'ai' ? 'AI' : this.tr('상대', 'Opp.');
         return `${who + 1}P`;
     }
 
@@ -320,8 +371,8 @@ class BowlingGame {
     statusText() {
         if (!this.mode) return '';
         if (this.phase === 'over') return this.tr('경기 끝', 'Game over');
-        if (!this.isHuman(this.who)) return this.phase === 'ai' ? this.tr('AI가 겨누는 중…', 'AI is aiming…') : this.tr('AI 차례', "AI's turn");
-        return this.mode === 'ai' ? this.tr('내 차례', 'Your turn') : this.tr(`${this.who + 1}P 차례`, `${this.who + 1}P's turn`);
+        if (!this.isHuman(this.who)) return ['ai', 'wait'].includes(this.phase) ? this.tr(`${this.foe}가 겨누는 중…`, `${this.foe} is aiming…`) : this.tr(`${this.foe} 차례`, `${this.foe}'s turn`);
+        return this.mode === 'pvp' ? this.tr(`${this.who + 1}P 차례`, `${this.who + 1}P's turn`) : this.tr('내 차례', 'Your turn');
     }
 
     infoText() {
@@ -338,7 +389,7 @@ class BowlingGame {
         const rows = this.players.map((p, who) => {
             const on = !!this.mode && who === this.who && now >= 0, split = this.tr('스플릿', 'split');
             const top = p.f.map((r, i) => `<td${on && i === now ? ' class="now"' : ''}><div>${Bowl.marks(r).map((m, k) =>
-                m === 'X' ? STRIKE : p.splits.has(`${i}.${k}`) ? `<span class="split" aria-label="${m} ${split}">${m}</span>` : `<span>${m}</span>`).join('')}</div></td>`).join('');
+                m === 'X' ? STRIKE : p.splits.includes(`${i}.${k}`) ? `<span class="split" aria-label="${m} ${split}">${m}</span>` : `<span>${m}</span>`).join('')}</div></td>`).join('');
             const low = Bowl.totals(p.f).map((v) => `<td>${v ?? ''}</td>`).join('');
             return `<tbody class="p${who}${on ? ' on' : ''}"><tr class="m"><th rowspan="2" scope="rowgroup"${on ? ' aria-current="true"' : ''}>${this.name(who)}</th>${top}<td class="sum" rowspan="2">${this.score(who)}</td></tr><tr class="t">${low}</tr></tbody>`;
         }).join('');
@@ -519,7 +570,7 @@ class BowlingGame {
 
     clack(power) {
         const au = this.audio;
-        if (!au || ++this.hits > 14) return;
+        if (au?.state !== 'running' || ++this.hits > 14) return; // 아직 화면을 누르지 않은 온라인 손님은 소리가 막혀 있다
         const t = au.currentTime + Math.random() * 0.02, v = Math.min(0.5, power / 420);
         const play = (node, gain, end, ...filters) => {
             const z = au.createGain();
@@ -545,9 +596,16 @@ class BowlingGame {
         const on = (id, fn) => this.$(id).addEventListener('click', fn);
         on('bw-ai-btn', () => { this.pending = 'ai'; this.showStep('bw-step-len'); });
         on('bw-pvp-btn', () => { this.pending = 'pvp'; this.showStep('bw-step-len'); });
-        for (const n of [10, 5]) on(`bw-len-${n}`, () => { this.frames = n; if (this.pending === 'ai') this.showStep('bw-step-diff'); else this.startGame('pvp'); });
+        on('bw-online-btn', () => this.showStep('bw-step-online'));
+        on('online-create-btn', () => { this.pending = 'online'; this.showStep('bw-step-len'); });
+        for (const n of [10, 5]) on(`bw-len-${n}`, () => {
+            this.frames = n;
+            if (this.pending === 'ai') this.showStep('bw-step-diff');
+            else if (this.pending === 'online') this.hooks.onlineCreate?.();
+            else this.startGame('pvp');
+        });
         for (const d of ['easy', 'normal', 'hard']) on(`bw-${d}-btn`, () => { this.difficulty = d; this.startGame('ai'); });
-        on('bw-len-back', () => this.showStep('bw-step-mode'));
+        on('bw-len-back', () => this.showStep(this.pending === 'online' ? 'bw-step-online' : 'bw-step-mode'));
         on('bw-diff-back', () => this.showStep('bw-step-len'));
         on('bw-reset-btn', () => this.showModeScreen());
         on('bw-modal-reset', () => this.startGame(this.mode));
@@ -570,7 +628,7 @@ class BowlingGame {
         }, { passive: false });
         document.addEventListener('keydown', (e) => {
             const n = { ArrowLeft: -10, ArrowRight: 10 }[e.key];
-            if (!n || this.phase !== 'ready' || this.throwMode !== 'pull' || e.target.tagName === 'INPUT') return;
+            if (!n || !this.canThrow || this.throwMode !== 'pull' || e.target.tagName === 'INPUT') return;
             if (!this.$('bw-mode-overlay').classList.contains('hidden')) return;
             e.preventDefault();
             this.setSpin(+this.$('bw-spin').value + n);

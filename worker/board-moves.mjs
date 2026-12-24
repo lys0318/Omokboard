@@ -2,6 +2,7 @@ import { Chess } from 'chess.js';
 import { omokResult } from './omok.mjs';
 import { AlkkagiPhysics, BOARD_SIZE, MAX_LAUNCH, MIN_SPEED } from '../alkkagi-core.mjs';
 import { TtakjiCore } from '../ttakji-core.mjs';
+import * as Bowl from '../bowling-core.mjs';
 
 const grid = (rows, cols = rows) => Array.from({ length: rows }, () => Array(cols).fill(null));
 const inside = (x, size) => Number.isInteger(x) && x >= 0 && x < size;
@@ -23,6 +24,7 @@ export function boardMove(id, state, turn, move, pending) {
     case 'chess': return chess(state, turn, move);
     case 'ttakji': return hit(state, turn, pending);
     case 'alkkagi': return shot(state, turn, move);
+    case 'bowling': return bowl(state, turn, move);
     default: return invalid;
   }
 }
@@ -198,4 +200,21 @@ function shot(state, turn, { marbleIndex, vx, vy }) {
       game.marbles.some(p => p.alive && p.color === 'blue') ? 'white' : 'black');
   }
   return invalid;
+}
+
+export const initialBowling = (frames) => ({
+  frames, black: { f: Bowl.newFrames(frames), splits: [] }, white: { f: Bowl.newFrames(frames), splits: [] }, pins: Bowl.newPins(),
+});
+
+// 던진 값만 받아 핀을 넘어뜨린다. 두 브라우저도 같은 핀에 같은 계산을 하므로 같은 장면이 나온다
+function bowl(state, turn, { x, to, v, spin }) {
+  if (![x, to, v, spin].every(Number.isFinite) || Math.abs(x) > Bowl.SIDE || v < Bowl.VMIN || v > Bowl.VMAX || Math.abs(spin) > 1) return invalid;
+  const me = state[turn], foe = state[other(turn)];
+  Bowl.roll({ x, to, v, spin }, state.pins);
+  const { done } = Bowl.record(me, state.pins);
+  const finished = Bowl.frameNow(me.f) < 0 && Bowl.frameNow(foe.f) < 0;
+  const pins = done || Bowl.freshRack(me.f[Bowl.frameNow(me.f)]) ? Bowl.newPins() : state.pins.filter(p => !p.down);
+  const [mine, theirs] = [me, foe].map(p => Bowl.totals(p.f).at(-1));
+  return accepted(turn, { x, to, v, spin }, { ...state, pins }, finished, done ? other(turn) : turn,
+    mine === theirs ? 'draw' : mine > theirs ? turn : other(turn));
 }

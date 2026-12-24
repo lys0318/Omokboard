@@ -30,7 +30,7 @@ const GAMES = [
   ['지뢰찾기', 'minesweeper', 'mineGame', { local: ['#mine-easy-btn'] }, 'mine-win-overlay', 'mine-modal-reset'],
   ['2048', '2048', 'g2048Game', { local: [] }, 'g2048-over-overlay', 'g2048-retry-btn'],
   ['사다리타기', 'ladder', 'ladderGame', { local: ['#ladder-mode-overlay [data-n="4"]'] }],
-  ['볼링', 'bowling', 'bowlingGame', { local: ['#bw-pvp-btn', '#bw-len-5'], ai: ['#bw-ai-btn', '#bw-len-5', '#bw-normal-btn'] }, 'bw-win-overlay', 'bw-modal-reset'],
+  ['볼링', 'bowling', 'bowlingGame', { local: ['#bw-pvp-btn', '#bw-len-5'], ai: ['#bw-ai-btn', '#bw-len-5', '#bw-normal-btn'], online: ['#bw-online-btn', '#online-create-btn', '#bw-len-5'] }, 'bw-win-overlay', 'bw-modal-reset'],
 ];
 
 // ─── 브라우저 안에서 도는 부분 ───
@@ -125,7 +125,7 @@ function inPage(names) {
       move: (g) => [{ x: g.canvas.width * (0.3 + Math.random() * 0.4), y: g.canvas.height * (0.3 + Math.random() * 0.4) }, '#tj-hit-btn', { wait: 500 }, '#tj-hit-btn'],
     },
     bowlingGame: {
-      over: (g) => g.phase === 'over', busy: (g) => ['roll', 'result'].includes(g.phase), mine: (g) => g.phase === 'ready', state: (g) => [g.players.map((p) => p.f), g.who],
+      over: (g) => g.phase === 'over', busy: (g) => ['roll', 'result'].includes(g.phase), mine: (g) => g.canThrow, state: (g) => [g.players.map((p) => p.f), g.who],
       move: (g) => { // 공 하나에 4초쯤 걸린다. 둘이 할 때는 앞의 네 프레임을 채워 두고 마지막 프레임·결과 창·다시 하기까지 본다
         if (g.mode === 'pvp' && !g.players[1].f[0].length) for (const p of g.players) for (let i = 0; i < 4; i++) p.f[i] = [3, 4];
         const r = g.canvas.width / g.W, [x, y] = g.at(g.ball.x, 0), up = g.throwMode === 'swipe' ? -0.3 : 0.2;

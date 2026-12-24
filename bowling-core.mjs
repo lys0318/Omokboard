@@ -125,6 +125,15 @@ export function isSplit(left) {
     return seen.size < left.length;
 }
 
+// 굴린 결과를 한 사람의 기록에 적고, 몇 개를 어떤 기호로 적었는지 돌려준다
+export function record({ f, splits }, pins) {
+    const i = frameNow(f), r = f[i], first = freshRack(r), up = pins.filter((p) => !p.down), n = pins.length - up.length;
+    r.push(n);
+    const split = first && isSplit(up.map((p) => p.i));
+    if (split) splits.push(`${i}.${r.length - 1}`);
+    return { n, mark: marks(r).at(-1), split, done: isDone(f, i) };
+}
+
 // ─── 손 떨림과 AI ───
 // 겨눈 곳에서 최대 most만큼 빗나간다. 조금 빗나가는 일이 많고 크게 빗나가는 일은 드물다
 export const shake = (to, most, rnd = Math.random) => to + (rnd() + rnd() - 1) * most;
