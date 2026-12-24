@@ -7,6 +7,9 @@ const PIN_SHAPE = [[0, 1.05], [0.06, 1.3], [0.3, 2.4], [0.44, 2.15], [0.62, 1.05
 const BALL_COLORS = [['#ffab94', '#d63526', '#5a110a'], ['#8fb8ff', '#2f6fe5', '#10265c']];
 const CAM = 330; // 눈에서 공까지의 거리
 const SEATS = ['black', 'white']; // 온라인 좌석: 방장이 빨강(0)
+// AI 평균 점수(쉬움·보통·어려움), 설정마다 1,000경기 안팎으로 쟀다. 공이나 핀의 움직임을 바꾸면 다시 잰다
+const AI_AVERAGE = { normal: { 5: [55, 74, 92], 10: [110, 147, 184] }, extreme: { 5: [32, 57, 84], 10: [60, 116, 166] } };
+const LEAN = 0.3 / 14; // 기울기 1마다 화면에서 레인이 기우는 정도
 
 // 공 표면의 점: 손가락 구멍 셋과 띠 무늬. 굴리면 회전이 눈에 보인다
 const ballDots = () => {
@@ -33,6 +36,7 @@ class BowlingGame {
         this.hooks = {};           // 온라인: afterMove, onlineCreate
         this.difficulty = 'normal';
         this.frames = 10;
+        this.extreme = false;      // 익스트림: 프레임마다 레인의 조건이 바뀐다
         this.aiGames = 0;          // AI 대전에서 먼저 치는 쪽을 판마다 바꾸는 데 쓴다
         this.timers = [];
         this.raf = 0;
@@ -58,6 +62,8 @@ class BowlingGame {
         this.next = null;          // 온라인: 굴러가는 공이 멈추면 보여 줄 서버의 판
         this.players = [0, 1].map(() => ({ f: Bowl.newFrames(this.frames), splits: [], x: 0 }));
         this.who = 0;
+        this.conds = this.extreme ? Bowl.newConds(this.frames) : null; // 익스트림: 프레임마다 하나씩
+        this.lean = 0;             // 지금 화면에서 레인이 기운 정도
         this.pins = Bowl.newPins();
         this.ball = Bowl.launch(0, 0, VMIN, 0);
         this.dots = ballDots();
@@ -74,13 +80,20 @@ class BowlingGame {
 
     // ── 시작 ──
     showStep(id) {
-        for (const s of ['bw-step-mode', 'bw-step-len', 'bw-step-diff', 'bw-step-online', 'bw-step-online-join']) this.$(s).classList.toggle('hidden', s !== id);
+        for (const s of ['bw-step-mode', 'bw-step-kind', 'bw-step-len', 'bw-step-diff', 'bw-step-online', 'bw-step-online-join']) this.$(s).classList.toggle('hidden', s !== id);
     }
 
     showModeScreen() {
         this.$('bw-win-overlay').classList.add('hidden');
         this.$('bw-mode-overlay').classList.remove('hidden');
         this.showStep('bw-step-mode');
+    }
+
+    // 고른 프레임 수와 모드에 맞는 AI 평균 점수를 적고 난이도를 묻는다
+    showDiff() {
+        const avg = AI_AVERAGE[this.extreme ? 'extreme' : 'normal'][this.frames];
+        ['easy', 'normal', 'hard'].forEach((d, i) => { this.$(`bw-${d}-avg`).textContent = this.tr(`평균 ${avg[i]}점`, `${avg[i]} average`); });
+        this.showStep('bw-step-diff');
     }
 
     startGame(mode) {
@@ -90,24 +103,30 @@ class BowlingGame {
         this.$('bw-win-overlay').classList.add('hidden');
         if (mode === 'ai') this.who = this.aiGames % 2;
         this.beginBall();
+        this.fit(); // 일반과 익스트림은 핀이 서는 높이가 다르다
     }
 
     get seat() { return this.mode === 'online' ? SEATS.indexOf(this.myColor) : 0; } // 이 화면의 사람이 0(빨강)인가 1(파랑)인가
     isHuman(who) { return this.mode === 'pvp' || who === this.seat; }
     get me() { return this.players[this.who]; }
     get frame() { return Bowl.frameNow(this.me.f); } // 지금 차례인 사람이 치는 프레임(0부터), 다 쳤으면 -1
+    get cond() { return this.conds?.[this.frame] ?? null; }
 
     // 공 하나를 던질 준비. 핀이 새로 서는 차례면 10개를 다시 세운다
     beginBall() {
         if (this.mode !== 'online') this.pins = Bowl.freshRack(this.me.f[this.frame]) ? Bowl.newPins() : this.pins.filter((p) => !p.down);
-        this.ball = Bowl.launch(this.me.x, 0, VMIN, 0);
+        this.ball = Bowl.launch(this.me.x, 0, VMIN, 0, this.cond);
         this.track = [];
         this.shot = null;
         this.camY = 0; // 천천히 돌아오면 그동안 누른 자리가 어긋난다
         this.phase = 'ready';
         if (!this.isHuman(this.who)) {
-            if (this.mode === 'ai') this.foeThrow(Bowl.aim(this.difficulty, this.pins), 1000);
+            if (this.mode === 'ai') this.foeThrow(Bowl.aim(this.difficulty, this.pins, Math.random, this.cond), 1000);
             else this.phase = 'wait';
+        }
+        if (this.cond && !this.me.f[this.frame].length) { // 새 프레임: 이번 조건을 크게 알린다
+            this.say(this.condText()[0]);
+            this.later(() => this.$('bw-say').classList.remove('on'), 900);
         }
         this.render();
         this.loop();
@@ -126,15 +145,19 @@ class BowlingGame {
 
     // 서버의 판으로 맞춘다 (입장·재접속·거절·공이 멈춘 뒤). 굴러가던 공은 치운다
     applyOnline(state) {
-        const spots = this.players.map((p) => p.x);
-        this.clear();
+        const spots = this.players.map((p) => p.x), { lean } = this;
         this.frames = state.frames;
+        this.extreme = !!state.extreme;
+        this.clear();
+        this.conds = state.conds ?? null; // 조건도 서버가 정한다
+        this.lean = lean;                 // 같은 프레임의 두 번째 공에서 레인을 다시 기울이지 않는다
         this.players = SEATS.map((c, i) => ({ ...state[c], x: spots[i] }));
         this.pins = state.pins;
         this.who = SEATS.indexOf(state.turn);
         this.currentTurn = state.turn;
         if (this.frame < 0) this.finish();
         else this.beginBall();
+        this.fit();
     }
 
     // 내 공의 결과가 왔다. 공이 이미 멈췄으면 바로 보여 준다
@@ -159,7 +182,7 @@ class BowlingGame {
         if (this.isHuman(this.who)) this.taught = true;
         this.dropGrab();
         this.aiMove = null;
-        this.ball = Bowl.launch(x, to, v, spin);
+        this.ball = Bowl.launch(x, to, v, spin, this.ball.cond);
         this.me.x = x;
         this.track = [[x, 0]];
         this.shot = { v, spin };
@@ -267,13 +290,16 @@ class BowlingGame {
             this.raf = 0;
             this.advance(dt);
             this.draw();
-            if (!['ready', 'wait', 'over', 'idle'].includes(this.phase) && !this.raf) this.raf = requestAnimationFrame(tick);
+            if ((!['ready', 'wait', 'over', 'idle'].includes(this.phase) || this.lean !== this.leanTo) && !this.raf) this.raf = requestAnimationFrame(tick);
         };
         this.raf = requestAnimationFrame(tick);
     }
 
+    get leanTo() { const c = this.ball.cond; return c?.kind === 'tilt' ? c.slope * LEAN : 0; }
+
     advance(dt) {
-        const b = this.ball;
+        const b = this.ball, turn = this.leanTo - this.lean;
+        this.lean = this.calm || Math.abs(turn) < 0.002 ? this.leanTo : this.lean + turn * Math.min(1, dt * 5);
         if (this.aiMove) {
             const { from, to, t0 } = this.aiMove, t = clamp((performance.now() - t0) / 600, 0, 1);
             b.x = from + (to - from) * t * t * (3 - 2 * t);
@@ -281,16 +307,16 @@ class BowlingGame {
         if (this.phase === 'roll') {
             for (this.rest += dt; this.rest > DT && this.phase === 'roll'; this.rest -= DT) {
                 Bowl.step(b, this.pins, (p, power) => {
-                    if (!p.down) Object.assign(p, this.fall(p)); // 처음 맞은 핀: 넘어지는 방향과 튀는 높이(보기에만 쓴다)
+                    if (p.down === false) Object.assign(p, this.fall(p)); // 처음 맞은 핀: 넘어지는 방향과 튀는 높이(보기에만 쓴다)
                     if (dt < 0.2) this.clack(power);
                 });
                 if (b.y < FAR && !b.gutter) this.track.push([b.x, b.y]);
                 if (Bowl.settled(b, this.pins)) this.finishBall();
             }
-            this.turnBall(-b.vy, b.vx, 0, Math.hypot(b.vx, b.vy) * dt / BALL_R * 0.55);
-            if (!b.gutter) this.turnBall(0, 0, 1, -b.spin * 13 * dt);
+            this.turnBall(-b.vy, b.vx, 0, Math.hypot(b.vx, b.vy) * dt / b.r * 0.55);
+            if (!b.gutter && !b.fell) this.turnBall(0, 0, 1, -b.spin * 13 * dt);
         }
-        if (this.rolling) this.rolling.gain.value = this.phase === 'roll' && b.y < END ? 0.5 : 0;
+        if (this.rolling) this.rolling.gain.value = this.phase === 'roll' && b.y < END && !b.fell ? 0.5 : 0;
         if (!this.calm && ['roll', 'result'].includes(this.phase)) this.camY += (clamp(b.y - 40, 0, 205) - this.camY) * Math.min(1, dt * 8);
     }
 
@@ -315,7 +341,7 @@ class BowlingGame {
         const { n, mark: m, split, done } = Bowl.record(this.me, this.pins);
         this.phase = 'result';
         this.say(m === 'X' ? this.tr('스트라이크!', 'Strike!') : m === '/' ? this.tr('스페어!', 'Spare!') : split ? this.tr('스플릿', 'Split')
-            : n ? this.tr(`${n}개`, `${n}`) : this.ball.gutter ? this.tr('거터!', 'Gutter!') : this.tr('0개', '0'));
+            : n ? this.tr(`${n}개`, `${n}`) : this.ball.fell ? this.tr('함정!', 'Trapped!') : this.ball.gutter ? this.tr('거터!', 'Gutter!') : this.tr('0개', '0'));
         this.render();
         this.later(() => {
             this.$('bw-say').classList.remove('on');
@@ -375,6 +401,20 @@ class BowlingGame {
         return this.mode === 'pvp' ? this.tr(`${this.who + 1}P 차례`, `${this.who + 1}P's turn`) : this.tr('내 차례', 'Your turn');
     }
 
+    // 이번 프레임의 조건: [이름, 한 줄 설명]
+    condText() {
+        const c = this.phase === 'over' ? null : this.ball.cond; // 결과를 보여 주는 동안은 방금 던진 레인의 조건
+        if (!c) return null;
+        const right = c.slope > 0;
+        return {
+            cones: [this.tr('장애물', 'Cones'), this.tr('맞으면 튕겨요', 'The ball bounces off')],
+            tilt: [this.tr('기울어진 레인', 'Tilted lane'), right ? this.tr('오른쪽으로 흘러요', 'Drifts right') : this.tr('왼쪽으로 흘러요', 'Drifts left')],
+            hole: [this.tr('함정 구멍', 'Trap hole'), this.tr('빠지면 0개예요', 'Fall in for 0 pins')],
+            small: [this.tr('작은 공', 'Small ball'), this.tr('가벼워서 핀에 밀려요', 'The pins push it aside')],
+            ice: [this.tr('얼음 레인', 'Ice lane'), this.tr('회전이 거의 안 먹어요', 'Spin barely works')],
+        }[c.kind];
+    }
+
     infoText() {
         if (this.shot) return this.tr(`세기 ${this.power(this.shot.v)}`, `Power ${this.power(this.shot.v)}`) + ' · ' + this.spinText(this.shot.spin);
         return this.phase === 'ready' && this.throwMode === 'pull' ? this.spinText(this.spin) : '';
@@ -384,6 +424,8 @@ class BowlingGame {
     render() {
         this.$('bw-status').textContent = this.statusText();
         this.$('bw-info').textContent = this.infoText();
+        const cond = this.condText();
+        this.$('bw-cond').innerHTML = cond ? `<b>${cond[0]}</b> ${cond[1]}` : '';
         const now = this.phase === 'over' ? -1 : this.frame, n = this.players[0].f.length;
         const cells = Array.from({ length: n }, (_, k) => `<th scope="col"${this.mode && k === now ? ' class="now"' : ''}>${k + 1}</th>`).join('');
         const rows = this.players.map((p, who) => {
@@ -407,7 +449,7 @@ class BowlingGame {
         const U = Math.min(w, h * 1.18), near = 5.22 * U / CAM, far = 5.22 * U / (CAM + FAR + 31);
         this.scale = 5.22 * U;
         this.unit = Math.min(w, h); // 손짓의 길이를 재는 자
-        this.eye = (h * 0.71 - 15 * far) / (near - far);
+        this.eye = (h * (this.conds ? 0.67 : 0.71) - 15 * far) / (near - far); // 익스트림은 조건을 적을 자리만큼 핀을 내린다
         this.top = h * 0.8 - this.eye * near;
         this.canvas.width = Math.round(w * d);
         this.canvas.height = Math.round(h * d);
@@ -418,7 +460,7 @@ class BowlingGame {
     // 레인 좌표 → 화면 좌표와 그 자리의 축척
     at(x, y, z = 0) {
         const s = this.scale / Math.max(40, y + CAM - this.camY);
-        return [this.W / 2 + x * s, this.top + (this.eye - z) * s, s];
+        return [this.W / 2 + x * s, this.top + (this.eye - z + x * this.lean) * s, s];
     }
 
     quad(x0, x1, y0, y1, fill) {
@@ -447,14 +489,15 @@ class BowlingGame {
         this.line(this.track.map(([x, y]) => this.at(x, y, 0.1)), 'rgba(255,207,63,.75)', 3);
         const shot = this.aim ?? (this.throwMode === 'pull' && this.phase === 'ready' && this.mode ? { x: this.ball.x, to: this.ball.x, v: 260, spin: this.spin } : null);
         if (shot) { // 공이 갈 길을 앞쪽 78%까지만 미리 보여 준다
-            const b = Bowl.launch(shot.x, shot.to, shot.v, shot.spin), pts = [];
-            while (b.y < FAR * 0.78 && !b.gutter) { Bowl.step(b, []); pts.push(this.at(b.x, b.y)); }
+            // 익스트림은 조건을 읽는 게임이라 앞쪽 40%까지만
+            const b = Bowl.launch(shot.x, shot.to, shot.v, shot.spin, this.ball.cond), pts = [], far = FAR * (this.ball.cond ? 0.4 : 0.78);
+            while (b.y < far && !b.gutter && !b.fell) { Bowl.step(b, []); pts.push(this.at(b.x, b.y)); }
             this.line(pts, this.aim ? '#d63526' : 'rgba(214,53,38,.5)', 4, [2, 9]);
         }
         let ballDone = false;
-        for (const p of [...this.pins].sort((a, b) => b.y - a.y)) {
+        for (const p of [...this.pins, ...this.ball.cones].sort((a, b) => b.y - a.y)) {
             if (!ballDone && p.y < this.ball.y) { this.drawBall(); ballDone = true; }
-            this.drawPin(p);
+            if ('i' in p) this.drawPin(p); else this.drawCone(p);
         }
         if (!ballDone) this.drawBall();
         if (this.trail) this.line(this.trail, 'rgba(255,255,255,.85)', 5);
@@ -462,18 +505,28 @@ class BowlingGame {
     }
 
     drawLane() {
-        const g = this.ctx, near = this.camY - CAM + 60, back = END + 14;
+        const g = this.ctx, near = this.camY - CAM + 60, back = END + 14, { lean } = this, c = this.ball.cond, ice = c?.kind === 'ice';
         g.fillStyle = '#0d0908'; g.fillRect(0, 0, this.W, this.H);
+        this.lean = 0; // 기우는 것은 레인뿐이다. 바닥과 벽은 그대로
         this.quad(-130, 130, near, back, '#241a15');
+        this.wall(-34, 34, back, 0, 26, '#080606');
+        this.wall(-90, -30.5, back, 0, 26, '#1b1310'); this.wall(30.5, 90, back, 0, 26, '#1b1310');
+        this.wall(-140, 140, back, 24, 120, '#d63526'); this.wall(-140, 140, back, 24, 27, '#ffcf3f');
+        for (let i = -7; i <= 7; i++) {
+            const [x, y, s] = this.at(i * 13, back, 43);
+            g.fillStyle = i % 2 ? '#ffcf3f' : '#f6efe3';
+            g.beginPath(); g.arc(x, y, 3.4 * s, 0, 7); g.fill();
+        }
+        this.lean = lean;
         for (const s of [-1, 1]) {
             this.quad(s * 21, s * 30.5, near, back, '#0b0a0a');
             this.quad(s * 23.5, s * 27.5, near, back, '#1f1d1c');
             this.quad(s * 30.5, s * 33, near, back, '#8a1f16');
         }
         const wood = g.createLinearGradient(0, this.H, 0, this.at(0, back)[1]);
-        wood.addColorStop(0, '#d29a57'); wood.addColorStop(0.55, '#e3b26d'); wood.addColorStop(1, '#f0c988');
+        (ice ? ['#6fb3d2', '#a5d8ea', '#d8f1f8'] : ['#d29a57', '#e3b26d', '#f0c988']).forEach((tint, i) => wood.addColorStop([0, 0.55, 1][i], tint));
         this.quad(-LANE, LANE, near, back, wood);
-        for (let i = 1; i < 14; i += 2) this.quad(-LANE + i * 3, -LANE + 3 + i * 3, near, back, 'rgba(120,66,20,.13)');
+        for (let i = 1; i < 14; i += 2) this.quad(-LANE + i * 3, -LANE + 3 + i * 3, near, back, ice ? 'rgba(255,255,255,.16)' : 'rgba(120,66,20,.13)');
         const shine = g.createLinearGradient(this.at(-LANE, 200)[0], 0, this.at(LANE, 200)[0], 0);
         shine.addColorStop(0, 'rgba(255,255,255,0)'); shine.addColorStop(0.5, 'rgba(255,255,255,.2)'); shine.addColorStop(1, 'rgba(255,255,255,0)');
         this.quad(-12, 12, near, back, shine);
@@ -483,14 +536,25 @@ class BowlingGame {
             g.fillStyle = '#7c2016';
             g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(l[0], l[1]); g.lineTo(r[0], r[1]); g.fill();
         }
-        this.wall(-34, 34, back, 0, 26, '#080606');
-        this.wall(-90, -30.5, back, 0, 26, '#1b1310'); this.wall(30.5, 90, back, 0, 26, '#1b1310');
-        this.wall(-140, 140, back, 24, 120, '#d63526'); this.wall(-140, 140, back, 24, 27, '#ffcf3f');
-        for (let i = -7; i <= 7; i++) {
-            const [x, y, s] = this.at(i * 13, back, 43);
-            g.fillStyle = i % 2 ? '#ffcf3f' : '#f6efe3';
-            g.beginPath(); g.arc(x, y, 3.4 * s, 0, 7); g.fill();
+        if (c?.kind === 'hole') {
+            for (const [grow, dy, fill] of [[1.2, 0, '#6b2f12'], [0, 0, '#050303'], [-1.4, -1.5, '#1d110b']]) {
+                g.fillStyle = fill;
+                g.beginPath();
+                for (let a = 0; a < 6.3; a += 0.2) { const [x, y] = this.at(c.x + Math.cos(a) * (c.r + grow), c.y + dy + Math.sin(a) * (c.r + grow) * 1.6); g.lineTo(x, y); }
+                g.fill();
+            }
         }
+    }
+
+    drawCone(c) {
+        const g = this.ctx, [x, y, s] = this.at(c.x, c.y), R = Bowl.CONE_R * s, tall = 11 * s;
+        g.fillStyle = 'rgba(40,18,6,.35)';
+        g.beginPath(); g.ellipse(x, y, R * 1.5, R * 0.55, 0, 0, 7); g.fill();
+        g.lineWidth = Math.max(1, 0.35 * s); g.strokeStyle = '#2a1a10'; g.lineJoin = 'round';
+        const slab = (w0, h0, w1, h1, fill) => { g.fillStyle = fill; g.beginPath(); g.moveTo(x - w0, y - h0); g.lineTo(x + w0, y - h0); g.lineTo(x + w1, y - h1); g.lineTo(x - w1, y - h1); g.closePath(); g.fill(); g.stroke(); };
+        slab(R * 1.35, -R * 0.2, R * 1.2, R * 0.35, '#b8481a');
+        slab(R, R * 0.3, R * 0.22, tall, '#ff7a24');
+        slab(R * 0.72, tall * 0.42, R * 0.48, tall * 0.68, '#fff6e6');
     }
 
     drawPin(p) {
@@ -516,7 +580,10 @@ class BowlingGame {
     drawBall() {
         const b = this.ball;
         if (b.y > END + 12) return;
-        const g = this.ctx, low = b.gutter ? -2.5 : 0, [x, y, s] = this.at(b.x, b.y, BALL_R + low), r = BALL_R * s, foot = this.at(b.x, b.y, low);
+        // 함정에 빠지면 구멍 속으로 작아지며 사라진다
+        const sink = b.fell ? Math.min(1, (b.t - b.fell) / 0.3) : 0, size0 = b.r * (1 - sink * 0.75);
+        if (sink === 1) return;
+        const g = this.ctx, low = b.gutter ? -2.5 : -sink * 4, [x, y, s] = this.at(b.x, b.y, size0 + low), r = size0 * s, foot = this.at(b.x, b.y, low);
         g.fillStyle = 'rgba(30,12,4,.45)';
         g.beginPath(); g.ellipse(foot[0], foot[1], r * 1.02, r * 0.34, 0, 0, 7); g.fill();
         const skin = g.createRadialGradient(x - r * 0.35, y - r * 0.45, r * 0.1, x, y, r);
@@ -594,18 +661,20 @@ class BowlingGame {
 
     bindEvents() {
         const on = (id, fn) => this.$(id).addEventListener('click', fn);
-        on('bw-ai-btn', () => { this.pending = 'ai'; this.showStep('bw-step-len'); });
-        on('bw-pvp-btn', () => { this.pending = 'pvp'; this.showStep('bw-step-len'); });
+        on('bw-ai-btn', () => { this.pending = 'ai'; this.showStep('bw-step-kind'); });
+        on('bw-pvp-btn', () => { this.pending = 'pvp'; this.showStep('bw-step-kind'); });
         on('bw-online-btn', () => this.showStep('bw-step-online'));
-        on('online-create-btn', () => { this.pending = 'online'; this.showStep('bw-step-len'); });
+        on('online-create-btn', () => { this.pending = 'online'; this.showStep('bw-step-kind'); });
+        for (const k of ['classic', 'extreme']) on(`bw-${k}-btn`, () => { this.extreme = k === 'extreme'; this.showStep('bw-step-len'); });
         for (const n of [10, 5]) on(`bw-len-${n}`, () => {
             this.frames = n;
-            if (this.pending === 'ai') this.showStep('bw-step-diff');
+            if (this.pending === 'ai') this.showDiff();
             else if (this.pending === 'online') this.hooks.onlineCreate?.();
             else this.startGame('pvp');
         });
         for (const d of ['easy', 'normal', 'hard']) on(`bw-${d}-btn`, () => { this.difficulty = d; this.startGame('ai'); });
-        on('bw-len-back', () => this.showStep(this.pending === 'online' ? 'bw-step-online' : 'bw-step-mode'));
+        on('bw-len-back', () => this.showStep('bw-step-kind'));
+        on('bw-kind-back', () => this.showStep(this.pending === 'online' ? 'bw-step-online' : 'bw-step-mode'));
         on('bw-diff-back', () => this.showStep('bw-step-len'));
         on('bw-reset-btn', () => this.showModeScreen());
         on('bw-modal-reset', () => this.startGame(this.mode));

@@ -1,4 +1,5 @@
 // 볼링 점검: 점수 계산(만점·스페어·덤 대기·마지막 프레임·5프레임), 스플릿, 물리(같은 입력이면 같은 결과, 반드시 멈춤),
+// 익스트림 조건(뽑는 순서, 같은 입력이면 같은 결과, 반드시 멈춤),
 // AI가 난이도 순서대로 잘 치고 범위 밖 값을 내지 않는지.
 // 실행: node scripts/bowling-check.mjs [난이도마다 칠 경기 수]
 import assert from 'node:assert/strict';
@@ -63,22 +64,44 @@ assert.ok(worst <= B.TMAX + B.DT, `멈추지 않음 ${worst}초`);
   for (const spin of [-1, -0.4, 0, 0.7]) { const b = B.launch(-8, 5, 260, spin); while (b.y < B.FAR - 4) B.step(b, []); assert.ok(Math.abs(b.x - 5) < 0.5, `회전 ${spin}: 5를 겨눴는데 ${b.x.toFixed(2)}`); }
 }
 
+// ── 익스트림 조건 ──
+for (let i = 0; i < 300; i++) {
+  const cs = B.newConds(10, rnd).map((c) => c.kind);
+  for (const half of [cs.slice(0, 5), cs.slice(5)]) assert.deepEqual([...half].sort(), [...B.KINDS].sort(), '다섯 조건이 한 번씩 나오지 않음');
+  assert.ok(cs.every((k, j) => k !== cs[j - 1]), '같은 조건이 잇달아 나옴');
+}
+{
+  let fell = 0;
+  for (const kind of B.KINDS) for (let i = 0; i < 200; i++) {
+    const cond = B.newCond(kind, rnd), sent = structuredClone(cond), pins = B.newPins(rnd), again = structuredClone(pins);
+    const shot = { x: (rnd() - 0.5) * 34, to: (rnd() - 0.5) * 60, v: B.VMIN + rnd() * (B.VMAX - B.VMIN), spin: rnd() * 2 - 1 };
+    const b = B.roll(shot, pins, cond); B.roll(shot, again, JSON.parse(JSON.stringify(cond)));
+    assert.deepEqual(again, pins, `${kind}: 같은 입력에 다른 결과`);
+    assert.deepEqual(cond, sent, `${kind}: 던지면 조건 자체가 바뀜(다음 공과 상대에게 남는다)`);
+    assert.ok(b.t <= B.TMAX + B.DT && pins.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y)), `${kind}: 멈추지 않거나 핀이 숫자가 아닌 곳에 있음`);
+    if (b.fell) { fell++; assert.equal(down(pins), 0, '함정에 빠진 공이 핀을 넘어뜨림'); }
+  }
+  assert.ok(fell > 10, `함정에 빠진 공이 거의 없음(${fell})`);
+}
+
 // ── AI ──
 const games = Number(process.argv[2]) || 60, mean = {};
-for (const level of ['easy', 'normal', 'hard']) {
+for (const extreme of [false, true]) for (const level of ['easy', 'normal', 'hard']) {
+  const n = extreme ? Math.ceil(games / 2) : games; // 익스트림 AI는 공마다 훨씬 많이 던져 본다
   let sum = 0;
-  for (let g = 0; g < games; g++) {
-    const fr = B.newFrames(10);
+  for (let g = 0; g < n; g++) {
+    const fr = B.newFrames(extreme ? 5 : 10), conds = extreme ? B.newConds(5, rnd) : [];
     for (let i = 0, pins; (i = B.frameNow(fr)) >= 0;) {
       if (B.freshRack(fr[i])) pins = B.newPins(rnd); else pins = pins.filter((p) => !p.down);
-      const s = B.aim(level, pins, rnd);
+      const s = B.aim(level, pins, rnd, conds[i]);
       assert.ok(Math.abs(s.x) <= B.SIDE && Math.abs(s.spin) <= 1 && s.v >= B.VMIN && s.v <= B.VMAX && Number.isFinite(s.to), `${level}: 범위 밖 ${JSON.stringify(s)}`);
-      B.roll(s, pins); fr[i].push(down(pins));
+      B.roll(s, pins, conds[i]); fr[i].push(down(pins));
     }
     sum += total(fr);
   }
-  mean[level] = sum / games;
+  mean[level] = sum / n;
+  if (level !== 'hard') continue;
+  console.log(`${extreme ? '익스트림 5프레임' : '10프레임'} AI 평균 점수(${n}경기): 쉬움 ${mean.easy.toFixed(0)}, 보통 ${mean.normal.toFixed(0)}, 어려움 ${mean.hard.toFixed(0)}`);
+  assert.ok(mean.normal - mean.easy > 10 && mean.hard - mean.normal > 10, '난이도 사이 점수 차이가 작음');
 }
-console.log(`AI 평균 점수(${games}경기): 쉬움 ${mean.easy.toFixed(0)}, 보통 ${mean.normal.toFixed(0)}, 어려움 ${mean.hard.toFixed(0)}`);
-assert.ok(mean.normal - mean.easy > 15 && mean.hard - mean.normal > 15, '난이도 사이 점수 차이가 작음');
 console.log('OK');

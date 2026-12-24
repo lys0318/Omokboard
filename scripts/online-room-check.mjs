@@ -18,7 +18,7 @@ const GAMES = [
   ['number-baseball', 'number-baseball', 'baseballGame', '', ['bb-reset-btn', 'bb-local-leave-btn'], 'bb-win-overlay', { digits: 4 }],
   ['tictactoe', 'tictactoe', 'tttGame', '', ['ttt-reset-btn', 'ttt-local-leave-btn'], 'ttt-win-overlay'],
   ['tictactoe', 'ultimate', 'uttGame', 'uttt-', ['uttt-reset-btn', 'uttt-local-leave-btn'], 'uttt-win-overlay'],
-  ['bowling', 'bowling', 'bowlingGame', '', ['bw-reset-btn', 'bw-local-leave-btn'], 'bw-win-overlay', { frames: 5 }],
+  ['bowling', 'bowling', 'bowlingGame', '', ['bw-reset-btn', 'bw-local-leave-btn'], 'bw-win-overlay', { frames: 5, extreme: true }],
   ['yut', 'yut', 'yutGame', '', ['yut-reset-btn', 'yut-local-leave-btn'], 'yut-win-overlay', { rule: 'dokkaebi' }],
 ];
 const MODAL_RESET = { 'win-overlay': 'modal-reset-btn' };
@@ -44,7 +44,7 @@ function open(file, search, info) {
     els[tag.match(/\bid="([^"]+)"/)[1]] = new El(tag.match(/\bclass="([^"]*)"/)?.[1]);
   }
   const calls = { start: [], session: [], confirm: true, copied: null, timers: [], shared: [] };
-  const makeGame = () => ({ hooks: {}, variant: 'extreme', rule: 'dokkaebi', frames: 5, modes: [],
+  const makeGame = () => ({ hooks: {}, variant: 'extreme', rule: 'dokkaebi', frames: 5, extreme: true, modes: [],
     startGame(m) { this.modes.push(m); }, setColor(c) { this.setTo = c; }, showModeScreen() {} });
   const win = { i18n: { t: (k) => k, getLang: () => 'ko' }, OmokboardAdapters: {} };
   for (const [, id, name] of GAMES) { win[name] = makeGame(); win.OmokboardAdapters[id] = { id }; }

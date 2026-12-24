@@ -27,7 +27,7 @@ export async function readRoom(request) {
   const room = { gameId };
   if (gameId === 'alkkagi') room.initialState = { variant: initialState?.variant === 'extreme' ? 'extreme' : 'classic' };
   if (gameId === 'yut') room.initialState = { rule: initialState?.rule === 'dokkaebi' ? 'dokkaebi' : 'basic' };
-  if (gameId === 'bowling') room.initialState = { frames: initialState?.frames === 5 ? 5 : 10 };
+  if (gameId === 'bowling') room.initialState = { frames: initialState?.frames === 5 ? 5 : 10, extreme: initialState?.extreme === true };
   if (gameId === 'number-baseball') room.initialState = { digits: initialState?.digits === 4 ? 4 : 3 };
   return room;
 }

@@ -17,7 +17,7 @@
     ['baseballGame', 'bb-mode-overlay', 'bb-reset-btn', 'bb-modal-reset', ['digits']],
     ['sudokuGame', 'sudoku-mode-overlay', 'sudoku-reset-btn', 'sudoku-modal-reset', ['mode', 'vsAI']],
     ['mineGame', 'mine-mode-overlay', 'mine-reset-btn', 'mine-modal-reset'],
-    ['bowlingGame', 'bw-mode-overlay', 'bw-reset-btn', 'bw-modal-reset', ['frames']],
+    ['bowlingGame', 'bw-mode-overlay', 'bw-reset-btn', 'bw-modal-reset', ['frames', 'extreme']],
   ];
   const SAVE_VERSION = 1; // saveState가 돌려주는 모양을 바꾸면 올린다(예전 판은 버린다)
   const SAVE_MS = 24 * 3600e3;

@@ -16,7 +16,7 @@ const TURN_TIMER_GAMES = new Set(['omok']);
 const startState = (gameId, from) => gameId === BB.GAME_ID ? BB.initialState(from?.digits)
   : gameId === TJ.GAME_ID ? TJ.initialState()
   : gameId === 'alkkagi' ? initialMarbles(from?.variant)
-  : gameId === 'bowling' ? initialBowling(from.frames) : null;
+  : gameId === 'bowling' ? initialBowling(from.frames, from.extreme) : null;
 
 // 자동 시간 초과는 실제 플레이가 아니므로 방 수명을 연장하지 않는다.
 export function activity(now = Date.now()) {

@@ -25,7 +25,7 @@ const GAMES = [
   ['number-baseball', 'number-baseball.js', 'baseballGame', 'bb-mode-overlay', 'bb-reset-btn', 'bb-modal-reset', { mode: 'ai', difficulty: 'hard', digits: 3, phase: 'playing', mySecret: '123', history: [1] }, ['ai'], ['bb-ai-btn', 'bb-d4-btn']],
   ['sudoku', 'sudoku.js', 'sudokuGame', 'sudoku-mode-overlay', 'sudoku-reset-btn', 'sudoku-modal-reset', { mode: 'solo', vsAI: false, difficulty: 'hard' }, ['hard'], ['sudoku-ai-btn']],
   ['minesweeper', 'minesweeper.js', 'mineGame', 'mine-mode-overlay', 'mine-reset-btn', 'mine-modal-reset', { difficulty: 'hard' }, ['hard']],
-  ['bowling', 'bowling.js', 'bowlingGame', 'bw-mode-overlay', 'bw-reset-btn', 'bw-modal-reset', { mode: 'ai', difficulty: 'hard', frames: 5 }, ['ai'], ['bw-ai-btn', 'bw-len-10']],
+  ['bowling', 'bowling.js', 'bowlingGame', 'bw-mode-overlay', 'bw-reset-btn', 'bw-modal-reset', { mode: 'ai', difficulty: 'hard', extreme: true, frames: 5 }, ['ai'], ['bw-ai-btn', 'bw-classic-btn', 'bw-len-10']],
 ];
 
 class El {

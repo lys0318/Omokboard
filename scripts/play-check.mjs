@@ -30,7 +30,7 @@ const GAMES = [
   ['지뢰찾기', 'minesweeper', 'mineGame', { local: ['#mine-easy-btn'] }, 'mine-win-overlay', 'mine-modal-reset'],
   ['2048', '2048', 'g2048Game', { local: [] }, 'g2048-over-overlay', 'g2048-retry-btn'],
   ['사다리타기', 'ladder', 'ladderGame', { local: ['#ladder-mode-overlay [data-n="4"]'] }],
-  ['볼링', 'bowling', 'bowlingGame', { local: ['#bw-pvp-btn', '#bw-len-5'], ai: ['#bw-ai-btn', '#bw-len-5', '#bw-normal-btn'], online: ['#bw-online-btn', '#online-create-btn', '#bw-len-5'] }, 'bw-win-overlay', 'bw-modal-reset'],
+  ['볼링', 'bowling', 'bowlingGame', { local: ['#bw-pvp-btn', '#bw-extreme-btn', '#bw-len-5'], ai: ['#bw-ai-btn', '#bw-classic-btn', '#bw-len-5', '#bw-normal-btn'], online: ['#bw-online-btn', '#online-create-btn', '#bw-extreme-btn', '#bw-len-5'] }, 'bw-win-overlay', 'bw-modal-reset'],
 ];
 
 // ─── 브라우저 안에서 도는 부분 ───

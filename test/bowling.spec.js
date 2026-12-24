@@ -80,6 +80,41 @@ describe('볼링 온라인 (핀은 서버가 정한다)', () => {
     expect(await b.next()).toMatchObject({ type: 'move', seq: 3, turn: 'white' });
   });
 
+  it('익스트림: 조건은 서버가 정하고, 두 사람이 프레임마다 같은 조건으로 친다', async () => {
+    const { a, b } = await setup({ frames: 5, extreme: true, conds: [] });
+    const { conds, pins } = a.joined.state;
+    expect(b.joined.state.conds).toEqual(conds);
+    expect(conds.map((c) => c.kind).sort()).toEqual([...Bowl.KINDS].sort());
+    expect((await setup({ frames: 10, extreme: true })).a.joined.state.conds).toHaveLength(10);
+    expect((await setup({ frames: 5, extreme: 'yes' })).a.joined.state.conds).toBeNull();
+
+    // 브라우저가 같은 조건으로 굴린 결과가 서버와 같다. 상대의 첫 프레임도 같은 조건이다
+    let m = { turn: 'black', move: { state: { pins } } }, seq = 0;
+    for (let i = 0; i < 4 && (m.move.state.white?.f[1].length ?? 0) === 0; i++) {
+      const by = m.turn, frame = Bowl.frameNow(m.move.state[by]?.f ?? empty(5).f), mine = structuredClone(m.move.state.pins);
+      Bowl.roll(SHOT, mine, conds[frame]);
+      (by === 'black' ? a : b).send({ type: 'move', seq: ++seq, move: SHOT });
+      m = await a.next(); await b.next();
+      expect(m.move.state[by].f[frame].at(-1)).toBe(mine.filter((p) => p.down).length);
+      expect(m.move.state.conds).toEqual(conds);
+    }
+  });
+
+  it('익스트림 재대결은 익스트림 그대로, 조건은 새로 뽑는다', async () => {
+    const { a, b } = await setup({ frames: 5, extreme: true });
+    let m = { turn: 'black' }, seq = 0;
+    while (!m.result) {
+      (m.turn === 'black' ? a : b).send({ type: 'move', seq: ++seq, move: GUTTER });
+      m = await a.next(); await b.next();
+    }
+    a.send({ type: 'rematch' }); await b.next();
+    b.send({ type: 'rematch' });
+    const { state } = await a.next();
+    expect(state).toMatchObject({ frames: 5, extreme: true, black: empty(5) });
+    expect(state.conds).toHaveLength(5);
+    expect(state.conds).not.toEqual(a.joined.state.conds);
+  });
+
   it('차례가 아니거나 값이 범위 밖이면 거절하고 던지기 전 판을 돌려준다', async () => {
     const { a, b } = await setup();
     b.send({ type: 'move', seq: 1, move: SHOT });

@@ -202,15 +202,15 @@ function shot(state, turn, { marbleIndex, vx, vy }) {
   return invalid;
 }
 
-export const initialBowling = (frames) => ({
-  frames, black: { f: Bowl.newFrames(frames), splits: [] }, white: { f: Bowl.newFrames(frames), splits: [] }, pins: Bowl.newPins(),
+export const initialBowling = (frames, extreme = false) => ({
+  frames, extreme, conds: extreme ? Bowl.newConds(frames) : null, black: { f: Bowl.newFrames(frames), splits: [] }, white: { f: Bowl.newFrames(frames), splits: [] }, pins: Bowl.newPins(),
 });
 
 // 던진 값만 받아 핀을 넘어뜨린다. 두 브라우저도 같은 핀에 같은 계산을 하므로 같은 장면이 나온다
 function bowl(state, turn, { x, to, v, spin }) {
   if (![x, to, v, spin].every(Number.isFinite) || Math.abs(x) > Bowl.SIDE || v < Bowl.VMIN || v > Bowl.VMAX || Math.abs(spin) > 1) return invalid;
   const me = state[turn], foe = state[other(turn)];
-  Bowl.roll({ x, to, v, spin }, state.pins);
+  Bowl.roll({ x, to, v, spin }, state.pins, state.conds?.[Bowl.frameNow(me.f)]);
   const { done } = Bowl.record(me, state.pins);
   const finished = Bowl.frameNow(me.f) < 0 && Bowl.frameNow(foe.f) < 0;
   const pins = done || Bowl.freshRack(me.f[Bowl.frameNow(me.f)]) ? Bowl.newPins() : state.pins.filter(p => !p.down);
