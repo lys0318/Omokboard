@@ -32,6 +32,10 @@ same(run((f) => {
   f.error('Uncaught ad', 'https://t1.daumcdn.net/kas/static/ba.min.js');
   f.error('Uncaught ext', 'chrome-extension://abc/x.js');
   f.error('ResizeObserver loop completed with undelivered notifications.', `${O}/yut`);
+  // Cloudflare가 우리 페이지 끝에 끼워 넣는 스크립트의 오류(사파리·크롬·파이어폭스 문구). 주소는 우리 페이지로 찍힌다
+  f.error('SecurityError: Blocked a frame with origin "https://omokboard.com" from accessing a cross-origin frame.', `${O}/yut`, 663, 93);
+  f.error(`Uncaught SecurityError: Failed to read a named property 'document' from 'Window': Blocked a frame with origin "${O}" from accessing a cross-origin frame.`, `${O}/yut`, 663, 93);
+  f.error('Error: Permission denied to access property "document" on cross-origin object', `${O}/yut`, 663, 93);
   f.load('SCRIPT', 'https://pagead2.googlesyndication.com/x.js');
   f.load('IMG', `${O}/a.png`);
   f.reject(undefined); f.reject({ name: 'AbortError', message: 'Share canceled' });
@@ -49,6 +53,9 @@ for (const dir of ['', 'en/']) for (const f of readdirSync(new URL(dir || '.', r
   pages++;
   const own = [...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"[^>]*>/g)].filter((m) => !/^https?:|adfit\.js/.test(m[1]));
   check(/^\/errors\.js\?v=\d+$/.test(own[0]?.[1]) && !/defer|async|module/.test(own[0][0]), `${dir}${f}: 첫 스크립트가 errors.js가 아님 (${own[0]?.[1]})`);
+  // 언어 버튼은 스크립트가 도착하기 전에 눌러도 넘어가야 한다 → 다른 언어의 같은 페이지로 가는 링크
+  const slug = f.replace(/^index\.html$|\.html$/, ''), [, tag, to, text] = html.match(/<(\w+) href="([^"]*)" id="lang-toggle"[^>]*>([^<]*)</) ?? [];
+  check(tag === 'a' && to === (dir ? '/' : '/en/') + slug && text === (dir ? '한국어' : 'EN'), `${dir}${f}: 언어 링크 ${JSON.stringify([tag, to, text])}`);
 }
 check(pages === 32, `errors.js를 확인한 페이지 ${pages}개`);
 

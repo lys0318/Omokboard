@@ -14,12 +14,14 @@
     window.gtag('event', 'exception', { description: text, fatal: false });
   }
 
-  // 광고·확장 프로그램의 오류는 우리가 고칠 수 없어 뺀다
+  // 우리가 고칠 수 없는 오류는 뺀다: 광고·확장 프로그램, 그리고 Cloudflare가 페이지 끝에 끼워 넣는 스크립트가
+  // 다른 창(frame)을 읽다 막힌 것. 이것은 주소가 우리 페이지로 찍혀서 문구로 가린다(우리 코드는 frame을 쓰지 않는다)
+  var NOT_OURS = /ResizeObserver loop|Blocked a frame|cross-origin object/;
   window.addEventListener('error', function (e) {
     var t = e.target;
     if (t && t.tagName) {
       if (t.tagName === 'SCRIPT' && t.src.indexOf(home) === 0) send(t.src, '불러오기 실패');
-    } else if (e.filename && e.filename.indexOf(home) === 0 && !/ResizeObserver loop/.test(e.message)) {
+    } else if (e.filename && e.filename.indexOf(home) === 0 && !NOT_OURS.test(e.message)) {
       send(e.filename + ':' + e.lineno + ':' + e.colno, e.message);
     }
   }, true); // 불러오기 실패는 위로 올라오지 않아 내려가는 길에서 받는다

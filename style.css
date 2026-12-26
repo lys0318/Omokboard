@@ -611,6 +611,8 @@ body[data-cat="solo"] .mode-btn:hover .mode-icon { color: #b8860b; } /* 노랑�
     font-weight: 800;
     font-family: inherit;
     letter-spacing: 0.03em;
+    line-height: normal;
+    text-decoration: none;
     white-space: nowrap;
     transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
 }

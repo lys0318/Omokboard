@@ -130,7 +130,7 @@ const partial = f => fs.readFileSync(path.join(DIR, 'partials', f), 'utf8').repl
 const GAME_NAV = partial('game-nav.html'), FOOTER = partial('footer.html');
 function putShared(html, slug) {
   const eol = html.includes('\r\n') ? '\r\n' : '\n';
-  const nav = GAME_NAV.replace(`href="${slug}" class="game-nav-item"`, `href="${slug}" class="game-nav-item active"`);
+  const nav = GAME_NAV.replace('{slug}', slug).replace(`href="${slug}" class="game-nav-item"`, `href="${slug}" class="game-nav-item active"`);
   // 바닥글에서 지금 페이지로 가는 링크는 뺀다(옆의 점도 함께)
   const self = `<a href="${slug === 'index' ? '/' : slug}" data-i18n[^\\n]*</a>`, sep = '<span class="footer-sep">·</span>';
   const footer = FOOTER.replace(new RegExp(`${self}\\s*${sep}\\s*|\\s*${sep}\\s*${self}`), '');
@@ -192,6 +192,7 @@ for (const slug of slugs) {
   // 루트 자산(js/css) → 절대경로 (/en/ 하위에서도 동작)
   en = en.replace(/(src|href)="([\w-]+\.(?:js|css))(\?[^"]*)?"/g, (mm,a,f,q) => `${a}="/${f}${q||''}"`);
   en = en.replace(/href="\/"/g, 'href="/en/"'); // 홈 링크 → 영어 홈
+  en = en.replace(/href="\/en(\/[^"]*)" id="lang-toggle"/, 'href="$1" id="lang-toggle"'); // 언어 링크 → 한국어판
 
   en = bakeI18n(en);
   fs.writeFileSync(path.join(enDir, slug + '.html'), en);

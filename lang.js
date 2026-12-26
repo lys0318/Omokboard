@@ -342,8 +342,6 @@
         document.querySelectorAll('.en-only').forEach(function (el) {
             el.style.display = lang === 'en' ? '' : 'none';
         });
-        var btn = document.getElementById('lang-toggle');
-        if (btn) btn.textContent = t('lang.btn');
         document.documentElement.lang = lang === 'en' ? 'en' : 'ko';
         var games = ['omokGame', 'c4Game', 'reversiGame', 'dotsGame', 'chessGame', 'alkkagiGame', 'tttGame', 'sudokuGame', 'yutGame', 'mineGame', 'g2048Game', 'ladderGame'];
         games.forEach(function (g) {
@@ -360,19 +358,11 @@
         return !!(window.g2048Game && window.g2048Game.score > 0);
     }
 
-    // EN/한국어 버튼 → 같은 페이지의 다른 언어 URL로 이동 (/omok ↔ /en/omok).
+    // EN/한국어 버튼은 같은 페이지의 다른 언어 주소로 가는 링크다 (/omok ↔ /en/omok) → 이 파일이 도착하기 전에 눌러도 넘어간다.
     // 다른 주소의 페이지를 새로 여는 것이라 진행 중인 판은 처음부터 다시 시작된다 → 게임 중이면 먼저 묻는다.
-    function toggleLang() {
-        if (inGame() && !confirm(t('game.confirmLangSwitch'))) return;
-        var p = location.pathname;
-        var target;
-        if (p === '/en' || p.indexOf('/en/') === 0) {
-            target = p.replace(/^\/en(?=\/|$)/, '') || '/';
-        } else {
-            target = '/en' + (p === '/' ? '/' : p);
-        }
-        location.href = target;
-    }
+    document.addEventListener('click', function (e) {
+        if (e.target.id === 'lang-toggle' && inGame() && !confirm(t('game.confirmLangSwitch'))) e.preventDefault();
+    });
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', applyLang);
@@ -380,6 +370,5 @@
         applyLang();
     }
 
-    window.i18n = { t: t, getLang: getLang, toggleLang: toggleLang, applyLang: applyLang };
-    window.toggleLang = toggleLang;
+    window.i18n = { t: t, getLang: getLang, applyLang: applyLang };
 })();

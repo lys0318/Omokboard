@@ -35,7 +35,7 @@
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-    <link rel="stylesheet" href="style.css?v=21">
+    <link rel="stylesheet" href="style.css?v=22">
     <style>
         .dots-game-area { display:flex; flex-direction:column; align-items:center; gap:0.3rem; }
         #dots-canvas { border-radius:0.75rem; cursor:pointer; display:block; box-shadow:0 16px 40px rgba(0,0,0,0.45); }
@@ -130,7 +130,7 @@
             <a href="minesweeper" class="game-nav-item" data-i18n="nav.mine">지뢰찾기</a>
             <a href="2048" class="game-nav-item" data-i18n="nav.2048">2048</a>
             <a href="ladder" class="game-nav-item" data-i18n="nav.ladder">사다리타기</a>
-            <button id="lang-toggle" class="lang-toggle-btn" onclick="window.toggleLang()">EN</button>
+            <a href="/en/dots" id="lang-toggle" class="lang-toggle-btn" data-i18n="lang.btn">EN</a>
         </nav>
 
         <header>
@@ -509,8 +509,8 @@
         </div>
     </div>
 
-    <script src="/errors.js?v=1"></script>
-    <script src="lang.js?v=16"></script>
+    <script src="/errors.js?v=2"></script>
+    <script src="lang.js?v=17"></script>
     <script src="dots.js?v=9"></script>
     <script src="/adapters/dots.js?v=4"></script>
     <script src="/multiplayer.js?v=11"></script>
