@@ -20,7 +20,7 @@ const startState = (gameId, from) => gameId === BB.GAME_ID ? BB.initialState(fro
 
 // 자동 시간 초과는 실제 플레이가 아니므로 방 수명을 연장하지 않는다.
 export function activity(now = Date.now()) {
-  return { lastActivityAt: now, roomExpiresAt: now + ROOM_TTL_MS };
+  return { roomExpiresAt: now + ROOM_TTL_MS };
 }
 
 export class RoomDO {
@@ -28,6 +28,21 @@ export class RoomDO {
     this.ctx = ctx;
     this.env = env;
     this.joinTimers = new Map();
+  }
+
+  // 방 정보는 'room' 한 줄에 묶어 저장한다. 항목마다 따로 저장하면 한 수에 10줄이 들어
+  // 무료 한도(하루 10만 줄)를 몇 사람이 다 쓴다(test/storage-rows.spec.js가 지킨다).
+  read() {
+    const { kv } = this.ctx.storage;
+    // 묶기 전 코드가 만든 방은 항목별로 읽는다. 방은 30분이면 지워지므로 다음 배포부터는 list()를 빼도 된다.
+    return kv.get('room') ?? Object.fromEntries(kv.list());
+  }
+
+  // 바뀐 항목만 받는다. 값이 undefined인 항목은 storage.put처럼 이전 값을 둔다.
+  write(patch) {
+    const room = this.read();
+    for (const [k, v] of Object.entries(patch)) if (v !== undefined) room[k] = v;
+    this.ctx.storage.kv.put('room', room);
   }
 
   async fetch(request) {
@@ -100,31 +115,31 @@ export class RoomDO {
 
   async onMove(ws, msg) {
     const { color } = ws.deserializeAttachment() ?? {};
-    const room = await this.ctx.storage.get(['status', 'turn', 'seq', 'state', 'gameId', 'pending', 'heldCard', 'players']);
-    const seq = room.get('seq') ?? 0;
-    const turn = room.get('turn');
+    const room = this.read();
+    const seq = room.seq ?? 0;
+    const turn = room.turn;
 
     const reject = (reason) =>
-      this.send(ws, { type: 'rejected', reason, state: room.get('state'), seq, turn });
+      this.send(ws, { type: 'rejected', reason, state: room.state, seq, turn });
 
-    if (!color || room.get('status') !== 'playing' || room.get('gameId') === BB.GAME_ID) return reject('NOT_PLAYING');
+    if (!color || room.status !== 'playing' || room.gameId === BB.GAME_ID) return reject('NOT_PLAYING');
     if (msg.seq !== seq + 1) return reject('SEQ_MISMATCH');
     if (color !== turn) return reject('NOT_YOUR_TURN');
-    const id = room.get('gameId');
+    const id = room.gameId;
     const out = id === YUT.GAME_ID
-      ? YUT.play(room.get('state'), turn, msg.move, room.get('pending'), room.get('heldCard'), room.get('players'))
-      : boardMove(id, room.get('state'), turn, msg.move, room.get('pending'));
+      ? YUT.play(room.state, turn, msg.move, room.pending, room.heldCard, room.players)
+      : boardMove(id, room.state, turn, msg.move, room.pending);
     if (out.error) return reject(out.error);
     const { move, result } = out;
     const nextTurn = move.nextTurn;
     const nextSeq = seq + 1;
 
-    await this.ctx.storage.put({
+    this.write({
       seq: nextSeq,
       turn: nextTurn,
       state: move.state, heldCard: null,
       status: result ? 'finished' : 'playing', result, pending: null,
-      turnDeadline: !result && TURN_TIMER_GAMES.has(room.get('gameId')) ? Date.now() + TURN_TIME_MS : null,
+      turnDeadline: !result && TURN_TIMER_GAMES.has(room.gameId) ? Date.now() + TURN_TIME_MS : null,
       ...activity(),
     });
 
@@ -137,25 +152,25 @@ export class RoomDO {
   // 던지기 자체는 턴을 넘기지 않는다(윷/모면 또 던지고, 이동까지 끝나야 턴 종료).
   async onThrow(ws, msg) {
     const { color } = ws.deserializeAttachment() ?? {};
-    const room = await this.ctx.storage.get(['turn', 'seq', 'state', 'status', 'gameId', 'pending', 'rule']);
-    const seq = room.get('seq') ?? 0;
-    const turn = room.get('turn');
+    const room = this.read();
+    const seq = room.seq ?? 0;
+    const turn = room.turn;
 
     const reject = (reason) =>
-      this.send(ws, { type: 'rejected', reason, state: room.get('state'), seq, turn });
+      this.send(ws, { type: 'rejected', reason, state: room.state, seq, turn });
 
-    if (!color || room.get('status') !== 'playing' || room.get('gameId') !== YUT.GAME_ID) return reject('NOT_PLAYING');
+    if (!color || room.status !== 'playing' || room.gameId !== YUT.GAME_ID) return reject('NOT_PLAYING');
     if (msg.seq !== seq + 1) return reject('SEQ_MISMATCH');
     if (color !== turn) return reject('NOT_YOUR_TURN');
 
-    if (room.get('rule') === 'dokkaebi' || room.get('pending') || !YUT.canThrow(room.get('state'))) return reject('BAD_PHASE');
+    if (room.rule === 'dokkaebi' || room.pending || !YUT.canThrow(room.state)) return reject('BAD_PHASE');
     const rnd = new Uint8Array(4);
     crypto.getRandomValues(rnd);
     const sticks = [...rnd].map((n) => n % 2 === 0);
 
     const nextSeq = seq + 1;
     const pending = { type: 'throw', sticks, seq: nextSeq, turn };
-    await this.ctx.storage.put({ seq: nextSeq, pending, ...activity() });
+    this.write({ seq: nextSeq, pending, ...activity() });
     this.broadcast(pending);
     await this.rescheduleAlarm();
   }
@@ -164,23 +179,23 @@ export class RoomDO {
   // 연출 완료 메시지를 받으면 서버가 같은 난수로 뒤집힘과 차례를 계산한다.
   async onHit(ws, msg) {
     const { color } = ws.deserializeAttachment() ?? {};
-    const room = await this.ctx.storage.get(['turn', 'seq', 'state', 'status', 'gameId', 'pending', 'rule']);
-    const seq = room.get('seq') ?? 0;
-    const turn = room.get('turn');
+    const room = this.read();
+    const seq = room.seq ?? 0;
+    const turn = room.turn;
 
     const reject = (reason) =>
-      this.send(ws, { type: 'rejected', reason, state: room.get('state'), seq, turn });
+      this.send(ws, { type: 'rejected', reason, state: room.state, seq, turn });
 
-    if (!color || room.get('status') !== 'playing' || room.get('gameId') !== TJ.GAME_ID) return reject('NOT_PLAYING');
+    if (!color || room.status !== 'playing' || room.gameId !== TJ.GAME_ID) return reject('NOT_PLAYING');
     if (msg.seq !== seq + 1) return reject('SEQ_MISMATCH');
     if (color !== turn) return reject('NOT_YOUR_TURN');
-    if (room.get('pending')) return reject('BAD_PHASE');
+    if (room.pending) return reject('BAD_PHASE');
     if (!TJ.isValidShot(msg.x, msg.y, msg.power)) return reject('BAD_SHOT');
 
     const roll = crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
     const nextSeq = seq + 1;
     const pending = { type: 'hit', by: color, x: msg.x, y: msg.y, power: msg.power, roll, seq: nextSeq, turn };
-    await this.ctx.storage.put({ seq: nextSeq, pending, ...activity() });
+    this.write({ seq: nextSeq, pending, ...activity() });
     this.broadcast(pending);
     await this.rescheduleAlarm();
   }
@@ -191,20 +206,20 @@ export class RoomDO {
   async onBaseball(ws, msg) {
     const { color } = ws.deserializeAttachment() ?? {};
     const out = await this.ctx.blockConcurrencyWhile(async () => {
-      const room = await this.ctx.storage.get(['gameId', 'status', 'turn', 'seq', 'state', 'secrets']);
-      if (room.get('gameId') !== BB.GAME_ID) return null;
-      const state = room.get('state');
-      const seq = room.get('seq') ?? 0;
-      const turn = room.get('turn');
-      const secrets = room.get('secrets') ?? {};
+      const room = this.read();
+      if (room.gameId !== BB.GAME_ID) return null;
+      const state = room.state;
+      const seq = room.seq ?? 0;
+      const turn = room.turn;
+      const secrets = room.secrets ?? {};
       const reject = (reason) => ({ self: true, msg: { type: 'rejected', reason, state, seq, turn } });
-      if (!color || room.get('status') !== 'playing') return reject('NOT_PLAYING');
+      if (!color || room.status !== 'playing') return reject('NOT_PLAYING');
 
       if (msg.type === 'secret') {
         const r = BB.applySecret(state, color, msg.secret, !!secrets[color]);
         if (r.error) return reject(r.error);
         const nextTurn = r.turn ?? turn;
-        await this.ctx.storage.put({
+        this.write({
           state: r.state, secrets: { ...secrets, [color]: msg.secret }, turn: nextTurn, ...activity(),
         });
         return { msg: { type: 'bb_ready', color, state: r.state, turn: nextTurn, seq } };
@@ -217,7 +232,7 @@ export class RoomDO {
       const nextSeq = seq + 1;
       const nextTurn = r.turn ?? turn;
       const result = r.state.phase === 'over' ? { winner: r.state.result } : null;
-      await this.ctx.storage.put({ state: r.state, seq: nextSeq, turn: nextTurn, ...activity(),
+      this.write({ state: r.state, seq: nextSeq, turn: nextTurn, ...activity(),
         status: result ? 'finished' : 'playing', result });
       const last = r.state.history[r.state.history.length - 1];
       const reveal = r.state.phase === 'over' ? { secrets } : {};
@@ -237,12 +252,12 @@ export class RoomDO {
     if (!color) return;
     ws.serializeAttachment(null);
 
-    const room = await this.ctx.storage.get(['players', 'gameId', 'state']);
-    const players = room.get('players');
+    const room = this.read();
+    const players = room.players;
     if (players) players[color] = null; // 자리 즉시 비움 — webSocketClose가 유예 처리를 하지 않도록
-    const state = startState(room.get('gameId'), room.get('state')); // 방장이 고른 설정(자릿수·프레임 수 등)은 남긴다
+    const state = startState(room.gameId, room.state); // 방장이 고른 설정(자릿수·프레임 수 등)은 남긴다
 
-    await this.ctx.storage.put({
+    this.write({
       players,
       status: 'waiting',
       result: null, turnRemaining: null, pending: null,
@@ -275,25 +290,25 @@ export class RoomDO {
     if (!color) return;
 
     const started = await this.ctx.blockConcurrencyWhile(async () => {
-      const room = await this.ctx.storage.get(['rematchReady', 'players', 'gameId', 'state', 'first', 'status', 'result']);
-      if (room.get('status') !== 'playing' && !room.get('result')) return false;
-      const players = room.get('players');
-      const ready = { ...(room.get('rematchReady') ?? {}), [color]: true };
+      const room = this.read();
+      if (room.status !== 'playing' && !room.result) return false;
+      const players = room.players;
+      const ready = { ...(room.rematchReady ?? {}), [color]: true };
       const bothReady = !!(players?.black && players?.white && ready.black && ready.white);
 
       if (bothReady) {
         // 숫자야구: 자릿수는 그대로, 선공은 판마다 바꾸고, 지난 판 숫자는 지운다.
         // 딱지치기·볼링: 처음 판으로 돌아가고 선공은 판마다 바꾼다(선공은 상태 밖 first에 둔다).
-        const bb = room.get('gameId') === BB.GAME_ID;
-        const swap = bb || room.get('gameId') === TJ.GAME_ID || room.get('gameId') === 'bowling';
-        const prev = room.get('state');
-        const prevFirst = bb ? prev?.first : (room.get('first') ?? 'black');
+        const bb = room.gameId === BB.GAME_ID;
+        const swap = bb || room.gameId === TJ.GAME_ID || room.gameId === 'bowling';
+        const prev = room.state;
+        const prevFirst = bb ? prev?.first : (room.first ?? 'black');
         const first = swap && prevFirst === 'black' ? 'white' : 'black';
-        const state = bb ? BB.initialState(prev?.digits, first) : startState(room.get('gameId'), prev);
+        const state = bb ? BB.initialState(prev?.digits, first) : startState(room.gameId, prev);
         // 이미 신청한 사람이 끊겼다면 새 판도 그 사람이 돌아올 때까지 멈춘다.
         const status = players.black.connected && players.white.connected ? 'playing' : 'paused';
         const graceDeadline = status === 'paused' ? Date.now() + GRACE_MS : null;
-        await this.ctx.storage.put({
+        this.write({
           status, graceDeadline,
           result: null, turnRemaining: null, pending: null,
           turn: first,
@@ -302,12 +317,12 @@ export class RoomDO {
           state,
           secrets: {},
           rematchReady: {},
-          turnDeadline: status === 'playing' && TURN_TIMER_GAMES.has(room.get('gameId')) ? Date.now() + TURN_TIME_MS : null,
+          turnDeadline: status === 'playing' && TURN_TIMER_GAMES.has(room.gameId) ? Date.now() + TURN_TIME_MS : null,
           ...activity(),
         });
         return { turn: first, state: state ?? undefined, status, endsAt: graceDeadline };
       }
-      await this.ctx.storage.put({ rematchReady: ready, ...activity() });
+      this.write({ rematchReady: ready, ...activity() });
       return null;
     });
 
@@ -333,47 +348,42 @@ export class RoomDO {
     return Math.min(...candidates);
   }
 
+  // 알람을 다시 거는 것도 한 줄 저장이다. 이미 더 이르게 걸려 있으면 그대로 두고,
+  // 울렸을 때 지난 마감이 없으면 alarm()이 남은 마감으로 다시 건다.
   async rescheduleAlarm() {
-    const r = await this.ctx.storage.get(['graceDeadline', 'roomExpiresAt', 'turnDeadline', 'status']);
-    const at = this.nextAlarmAt({
-      graceDeadline: r.get('graceDeadline') ?? null,
-      roomExpiresAt: r.get('roomExpiresAt') ?? Date.now() + ROOM_TTL_MS,
-      turnDeadline: r.get('turnDeadline') ?? null,
-      status: r.get('status'),
-    });
-    await this.ctx.storage.setAlarm(at);
+    const at = this.nextAlarmAt({ ...activity(), ...this.read() });
+    const set = await this.ctx.storage.getAlarm();
+    if (set == null || at < set) await this.ctx.storage.setAlarm(at);
   }
 
   async alarm() {
-    const r = await this.ctx.storage.get([
-      'status', 'graceDeadline', 'roomExpiresAt', 'turnDeadline', 'turn', 'seq', 'gameId',
-    ]);
+    const r = this.read();
     const now = Date.now();
-    const status = r.get('status');
-    const grace = r.get('graceDeadline');
+    const status = r.status;
+    const grace = r.graceDeadline;
 
     // 윷놀이(2~4명)는 판을 끝내지 않고 유예가 지난 자리만 뺀다(yut-room.js).
-    if (r.get('gameId') === YUT.GAME_ID) await YutRoom.expireSeats(this, now);
+    if (r.gameId === YUT.GAME_ID) await YutRoom.expireSeats(this, now);
     // 유예 마감이 먼저 도래한 경우
     else if (status === 'paused' && grace != null && now >= grace) {
-      await this.ctx.storage.put({ status: 'finished', graceDeadline: null, turnDeadline: null });
+      this.write({ status: 'finished', graceDeadline: null, turnDeadline: null });
       this.broadcast({ type: 'status', status: 'finished', reason: 'OPPONENT_LEFT' });
       await this.rescheduleAlarm();
       return;
     }
     // 방 만료
-    if (now >= (r.get('roomExpiresAt') ?? 0)) {
+    if (now >= (r.roomExpiresAt ?? 0)) {
       this.broadcast({ type: 'status', status: 'finished', reason: 'ROOM_EXPIRED' });
       for (const ws of this.ctx.getWebSockets()) ws.close(1000, 'ROOM_EXPIRED');
       await this.ctx.storage.deleteAll();
       return;
     }
     // 턴 시간 초과 — 승패 처리 없이 턴만 넘긴다
-    const turnDeadline = r.get('turnDeadline');
+    const turnDeadline = r.turnDeadline;
     if (status === 'playing' && turnDeadline != null && now >= turnDeadline) {
-      const nextTurn = r.get('turn') === 'black' ? 'white' : 'black';
-      const nextSeq = (r.get('seq') ?? 0) + 1;
-      await this.ctx.storage.put({
+      const nextTurn = r.turn === 'black' ? 'white' : 'black';
+      const nextSeq = (r.seq ?? 0) + 1;
+      this.write({
         turn: nextTurn,
         seq: nextSeq,
         turnDeadline: now + TURN_TIME_MS,
@@ -397,19 +407,19 @@ export class RoomDO {
       if (att && att.color === color) return;
     }
 
-    const room = await this.ctx.storage.get(['players', 'status', 'graceDeadline', 'turnDeadline', 'turnRemaining']);
-    const players = room.get('players');
+    const room = this.read();
+    const players = room.players;
     if (!players?.[color]) return;
     players[color].connected = false;
-    if (room.get('status') === 'finished' || room.get('status') === 'waiting') {
-      await this.ctx.storage.put({ players });
+    if (room.status === 'finished' || room.status === 'waiting') {
+      this.write({ players });
       return;
     }
     const now = Date.now();
-    const graceDeadline = room.get('graceDeadline') ?? now + GRACE_MS;
-    const turnRemaining = room.get('turnDeadline') == null ? room.get('turnRemaining') ?? null
-      : Math.max(0, room.get('turnDeadline') - now);
-    await this.ctx.storage.put({ players, status: 'paused', graceDeadline, turnDeadline: null, turnRemaining });
+    const graceDeadline = room.graceDeadline ?? now + GRACE_MS;
+    const turnRemaining = room.turnDeadline == null ? room.turnRemaining ?? null
+      : Math.max(0, room.turnDeadline - now);
+    this.write({ players, status: 'paused', graceDeadline, turnDeadline: null, turnRemaining });
     await this.rescheduleAlarm();
 
     this.broadcast({ type: 'opponent', event: 'left' });
@@ -417,7 +427,7 @@ export class RoomDO {
   }
 
   async onJoin(ws, token) {
-    const initialized = await this.ctx.storage.get('initialized');
+    const { initialized, gameId } = this.read();
 
     // DO는 idFromName으로 항상 생성되므로 initialized로 "없는 방"을 구분한다.
     if (!initialized) {
@@ -427,15 +437,14 @@ export class RoomDO {
       return;
     }
     // 윷놀이는 2~4명 방이라 입장 규칙이 다르다(yut-room.js).
-    if ((await this.ctx.storage.get('gameId')) === YUT.GAME_ID) return YutRoom.join(this, ws, token);
+    if (gameId === YUT.GAME_ID) return YutRoom.join(this, ws, token);
 
     // 좌석 배정(읽기→계산→쓰기)이 원자적이지 않으면, 두 사람이 공유 링크를 받고
     // 거의 동시에 접속할 때 get→put 사이에 서로 끼어들어 상대의 좌석 배정을
     // 덮어쓸 수 있다(부하 테스트로 실제 재현됨) — blockConcurrencyWhile로 묶는다.
     const result = await this.ctx.blockConcurrencyWhile(async () => {
-      const room = await this.ctx.storage.get(['status', 'turn', 'seq', 'state', 'players', 'gameId', 'secrets',
-        'result', 'pending', 'rematchReady', 'graceDeadline', 'turnDeadline', 'turnRemaining']);
-      const players = room.get('players');
+      const room = this.read();
+      const players = room.players;
       let color = null;
 
       // 1) 토큰이 맞으면 원래 자리로 복귀
@@ -453,25 +462,25 @@ export class RoomDO {
       const seatToken = players[color]?.token ?? crypto.randomUUID();
       players[color] = { token: seatToken, connected: true };
 
-      const wasPaused = room.get('status') === 'paused';
+      const wasPaused = room.status === 'paused';
       const bothConnected = players.black?.connected && players.white?.connected;
-      const status = room.get('status') === 'finished' ? 'finished'
+      const status = room.status === 'finished' ? 'finished'
         : bothConnected ? 'playing'
         : wasPaused && players.black && players.white ? 'paused' : 'waiting';
-      const graceDeadline = status === 'paused' ? room.get('graceDeadline') : null;
-      const turnDeadline = status === 'playing' && TURN_TIMER_GAMES.has(room.get('gameId'))
-        ? room.get('turnDeadline') ?? Date.now() + (room.get('turnRemaining') ?? TURN_TIME_MS) : null;
-      await this.ctx.storage.put({
+      const graceDeadline = status === 'paused' ? room.graceDeadline : null;
+      const turnDeadline = status === 'playing' && TURN_TIMER_GAMES.has(room.gameId)
+        ? room.turnDeadline ?? Date.now() + (room.turnRemaining ?? TURN_TIME_MS) : null;
+      this.write({
         players, status, graceDeadline, turnDeadline,
-        turnRemaining: status === 'paused' ? room.get('turnRemaining') ?? null : null,
+        turnRemaining: status === 'paused' ? room.turnRemaining ?? null : null,
         ...activity(),
       });
       return {
         color, seatToken, status, wasPaused,
-        endsAt: graceDeadline, turnDeadline, pending: room.get('pending'), result: room.get('result'), rematchReady: room.get('rematchReady'),
-        reveal: room.get('gameId') === BB.GAME_ID && room.get('state')?.phase === 'over' ? room.get('secrets') : undefined,
-        state: room.get('state'), seq: room.get('seq'), turn: room.get('turn'),
-        secret: (room.get('secrets') ?? {})[color], // 숫자야구: 재접속한 사람에게 자기 숫자만
+        endsAt: graceDeadline, turnDeadline, pending: room.pending, result: room.result, rematchReady: room.rematchReady,
+        reveal: room.gameId === BB.GAME_ID && room.state?.phase === 'over' ? room.secrets : undefined,
+        state: room.state, seq: room.seq, turn: room.turn,
+        secret: (room.secrets ?? {})[color], // 숫자야구: 재접속한 사람에게 자기 숫자만
       };
     });
 
@@ -527,22 +536,21 @@ export class RoomDO {
   // 직접 입력해 입장하는 쪽이 방장과 다른 화면으로 잘못 들어가지 않도록
   // 클라이언트가 화면을 고르기 전에 먼저 물어보는 용도.
   async info() {
-    const initialized = await this.ctx.storage.get('initialized');
+    const { initialized, gameId } = this.read();
     if (!initialized) {
       return new Response(JSON.stringify({ error: 'ROOM_NOT_FOUND' }), { status: 404 });
     }
-    const gameId = await this.ctx.storage.get('gameId');
     return Response.json({ gameId }, { headers: { 'Cache-Control': 'no-store' } });
   }
 
   // 방을 처음 만든다. 이미 초기화됐으면 409를 준다(코드 충돌).
   async create(request) {
     const { gameId, initialState } = await request.json();
-    if (await this.ctx.storage.get('initialized')) {
+    if (this.read().initialized) {
       return new Response(JSON.stringify({ error: 'CODE_TAKEN' }), { status: 409 });
     }
     const token = crypto.randomUUID();
-    await this.ctx.storage.put({
+    this.write({
       initialized: true,
       gameId,
       status: 'waiting',

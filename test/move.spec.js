@@ -137,8 +137,8 @@ describe('온라인 대전 수명과 재접속', () => {
     }
     expect(last.result).toEqual({ winner: 'black', row: 7, col: 7 });
     const stub = env.ROOM.get(env.ROOM.idFromName(code));
-    await runInDurableObject(stub, async (_, state) => {
-      expect(await state.storage.get('turnDeadline')).toBeNull();
+    await runInDurableObject(stub, async (instance) => {
+      expect(instance.read().turnDeadline).toBeNull();
     });
     a.send({ type: 'move', seq: 10, move: { cell: '3,3' } });
     expect(await a.next()).toMatchObject({ reason: 'NOT_PLAYING', seq: 9 });
@@ -156,8 +156,8 @@ describe('온라인 대전 수명과 재접속', () => {
   it('끊겼을 때 남은 턴 시간만 재접속 후 이어 간다', async () => {
     const { code, a, b } = await setup();
     const stub = env.ROOM.get(env.ROOM.idFromName(code));
-    await runInDurableObject(stub, async (_, state) => {
-      await state.storage.put('turnDeadline', Date.now() + 12000);
+    await runInDurableObject(stub, async (instance) => {
+      instance.write({ turnDeadline: Date.now() + 12000 });
     });
     a.ws.close();
     await b.next();
@@ -173,12 +173,12 @@ describe('온라인 대전 수명과 재접속', () => {
   it('재대결 신청자가 끊긴 상태에서 상대가 수락하면 복귀할 때까지 새 판을 멈춘다', async () => {
     const { a, b, code } = await setup();
     const stub = env.ROOM.get(env.ROOM.idFromName(code));
-    await runInDurableObject(stub, async (_, state) => {
-      await state.storage.put({ status: 'finished', result: { winner: 'draw' }, turnDeadline: null,
+    await runInDurableObject(stub, async (instance) => {
+      instance.write({ status: 'finished', result: { winner: 'draw' }, turnDeadline: null,
         rematchReady: { black: true } });
-      const players = await state.storage.get('players');
+      const players = instance.read().players;
       players.black.connected = false;
-      await state.storage.put('players', players);
+      instance.write({ players });
     });
     b.send({ type: 'rematch' });
     expect(await b.next()).toMatchObject({ type: 'rematch_start', status: 'paused' });
@@ -191,17 +191,17 @@ describe('온라인 대전 수명과 재접속', () => {
   it('사용자 착수만 방 만료를 30분 연장하고 자동 턴 전환은 연장하지 않는다', async () => {
     const { a, code } = await setup();
     const stub = env.ROOM.get(env.ROOM.idFromName(code));
-    await runInDurableObject(stub, async (_, state) => {
-      await state.storage.put('roomExpiresAt', Date.now() + 10000);
+    await runInDurableObject(stub, async (instance) => {
+      instance.write({ roomExpiresAt: Date.now() + 10000 });
     });
     a.send({ type: 'move', seq: 1, move: { cell: '1,1' } });
     await a.next();
-    await runInDurableObject(stub, async (room, state) => {
-      const expiry = await state.storage.get('roomExpiresAt');
+    await runInDurableObject(stub, async (instance) => {
+      const expiry = instance.read().roomExpiresAt;
       expect(expiry).toBeGreaterThan(Date.now() + 1790000);
-      await state.storage.put('turnDeadline', Date.now() - 1);
-      await room.alarm();
-      expect(await state.storage.get('roomExpiresAt')).toBe(expiry);
+      instance.write({ turnDeadline: Date.now() - 1 });
+      await instance.alarm();
+      expect(instance.read().roomExpiresAt).toBe(expiry);
     });
   });
 });

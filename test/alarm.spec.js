@@ -22,8 +22,8 @@ describe('알람 단일 슬롯', () => {
 
   it('유예 마감이 지났고 paused면 종료 처리한다', async () => {
     const stub = env.ROOM.get(env.ROOM.idFromName('ALARM3'));
-    await runInDurableObject(stub, async (instance, state) => {
-      await state.storage.put({
+    await runInDurableObject(stub, async (instance) => {
+      instance.write({
         initialized: true,
         status: 'paused',
         graceDeadline: Date.now() - 1,
@@ -34,14 +34,14 @@ describe('알람 단일 슬롯', () => {
         },
       });
       await instance.alarm();
-      expect(await state.storage.get('status')).toBe('finished');
+      expect(instance.read().status).toBe('finished');
     });
   });
 
   it('만료 시각이 지나면 방을 정리한다', async () => {
     const stub = env.ROOM.get(env.ROOM.idFromName('ALARM4'));
-    await runInDurableObject(stub, async (instance, state) => {
-      await state.storage.put({
+    await runInDurableObject(stub, async (instance) => {
+      instance.write({
         initialized: true,
         status: 'waiting',
         graceDeadline: null,
@@ -49,7 +49,7 @@ describe('알람 단일 슬롯', () => {
         players: { black: { token: 't', connected: false }, white: null },
       });
       await instance.alarm();
-      expect(await state.storage.get('initialized')).toBeUndefined();
+      expect(instance.read().initialized).toBeUndefined();
     });
   });
 
@@ -67,10 +67,10 @@ describe('알람 단일 슬롯', () => {
     ws.accept();
     ws.send(JSON.stringify({ type: 'join', token }));
     await new Promise(resolve => ws.addEventListener('message', resolve, { once: true }));
-    await runInDurableObject(env.ROOM.get(env.ROOM.idFromName(code)), async (room, state) => {
-      await state.storage.put('roomExpiresAt', Date.now() - 1);
-      await room.alarm();
-      expect(await state.storage.get('initialized')).toBeUndefined();
+    await runInDurableObject(env.ROOM.get(env.ROOM.idFromName(code)), async (instance) => {
+      instance.write({ roomExpiresAt: Date.now() - 1 });
+      await instance.alarm();
+      expect(instance.read().initialized).toBeUndefined();
     });
     expect((await closed).reason).toBe('ROOM_EXPIRED');
     expect(messages.at(-1)).toMatchObject({ status: 'finished', reason: 'ROOM_EXPIRED' });
@@ -83,7 +83,7 @@ describe('알람 단일 슬롯', () => {
     });
     const { code } = await res.json();
     const stub = env.ROOM.get(env.ROOM.idFromName(code));
-    await runInDurableObject(stub, async (_instance, state) => {
+    await runInDurableObject(stub, async (instance, state) => {
       expect(await state.storage.getAlarm()).not.toBeNull();
     });
   });

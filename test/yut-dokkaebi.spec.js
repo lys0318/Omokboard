@@ -105,9 +105,9 @@ describe('도깨비 윷 방: 튕기기·주머니', () => {
 
   async function atPouch() {
     const game = await started();
-    await runInDurableObject(env.ROOM.get(env.ROOM.idFromName(game.code)), async (_, st) => {
-      const state = await st.storage.get('state');
-      await st.storage.put('state', { ...state, pouch: state.nodes[0], phase: 'pouch' });
+    await runInDurableObject(env.ROOM.get(env.ROOM.idFromName(game.code)), async (instance) => {
+      const state = instance.read().state;
+      instance.write({ state: { ...state, pouch: state.nodes[0], phase: 'pouch' } });
     });
     return game;
   }
@@ -143,6 +143,6 @@ describe('도깨비 윷 방: 튕기기·주머니', () => {
     await until(a, 'rematch_start');
     await until(b, 'rematch_start');
     const stub = env.ROOM.get(env.ROOM.idFromName(code));
-    await runInDurableObject(stub, async (_i, st) => expect(await st.storage.get('heldCard')).toBeNull());
+    await runInDurableObject(stub, async (instance) => expect(instance.read().heldCard).toBeNull());
   });
 });

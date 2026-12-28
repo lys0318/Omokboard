@@ -23,9 +23,9 @@ function sendOthers(room, ws, obj) {
 
 export async function join(room, ws, token) {
   const result = await room.ctx.blockConcurrencyWhile(async () => {
-    const r = await room.ctx.storage.get(['status', 'turn', 'seq', 'state', 'players', 'result', 'pending', 'rematchReady']);
-    const players = r.get('players');
-    const status = r.get('status');
+    const r = room.read();
+    const players = r.players;
+    const status = r.status;
 
     // 1) 토큰이 맞으면 원래 자리로 복귀, 2) 로비면 첫 빈자리, 3) 시작한 방엔 못 들어온다
     let color = Y.SEATS.find((s) => matchesToken(players[s]?.token, token)) ?? null;
@@ -41,7 +41,7 @@ export async function join(room, ws, token) {
     // 로비·끝난 판은 상태 그대로. 진행 중이면 모두 연결돼 있을 때만 playing.
     const allIn = Y.activeSeats(players).every((s) => players[s].connected);
     const next = status === 'playing' || status === 'paused' ? (allIn ? 'playing' : 'paused') : status;
-    await room.ctx.storage.put({
+    room.write({
       players,
       status: next,
       graceDeadline: earliestGrace(players),
@@ -49,9 +49,9 @@ export async function join(room, ws, token) {
     });
     return {
       color, seatToken, status: next, wasPaused: status === 'paused',
-      state: r.get('state'), seq: r.get('seq'), turn: r.get('turn'),
+      state: r.state, seq: r.seq, turn: r.turn,
       seats: Y.activeSeats(players), host: Y.hostOf(players),
-      endsAt: earliestGrace(players), pending: r.get('pending'), result: r.get('result'), rematchReady: r.get('rematchReady'),
+      endsAt: earliestGrace(players), pending: r.pending, result: r.result, rematchReady: r.rematchReady,
     };
   });
 
@@ -85,12 +85,12 @@ export async function join(room, ws, token) {
 export async function start(room, ws) {
   const { color } = ws.deserializeAttachment() ?? {};
   const out = await room.ctx.blockConcurrencyWhile(async () => {
-    const r = await room.ctx.storage.get(['status', 'players', 'rule', 'seq', 'turn', 'state']);
-    const players = r.get('players');
+    const r = room.read();
+    const players = r.players;
     const reject = (reason) => ({
-      self: { type: 'rejected', reason, state: r.get('state'), seq: r.get('seq') ?? 0, turn: r.get('turn') },
+      self: { type: 'rejected', reason, state: r.state, seq: r.seq ?? 0, turn: r.turn },
     });
-    if (r.get('status') !== 'waiting') return reject('NOT_WAITING');
+    if (r.status !== 'waiting') return reject('NOT_WAITING');
     if (Y.hostOf(players) !== color) return reject('NOT_HOST');
     const active = Y.activeSeats(players);
     if (active.filter((s) => players[s].connected).length < Y.MIN_PLAYERS) return reject('NEED_PLAYERS');
@@ -98,8 +98,8 @@ export async function start(room, ws) {
     for (const s of active) if (!players[s].connected) players[s] = null;
     const seats = Y.activeSeats(players);
     const first = seats[0];
-    const state = Y.gameState(r.get('rule'), seats, rand);
-    await room.ctx.storage.put({
+    const state = Y.gameState(r.rule, seats, rand);
+    room.write({
       players, status: 'playing', turn: first, first, seq: 0, state, heldCard: null,
       rematchReady: {}, graceDeadline: null, result: null, pending: null, ...activity(),
     });
@@ -120,38 +120,31 @@ export async function close(room, ws) {
     if (att && att.color === color) return;
   }
 
-  const r = await room.ctx.storage.get(['players', 'status']);
-  const players = r.get('players');
+  const r = room.read();
+  const players = r.players;
   if (!players?.[color]) return;
   players[color].connected = false;
   // 끝난 판은 유예할 게 없다(마감을 남기면 알람이 지난 시각으로 계속 깨어난다).
-  if (r.get('status') === 'finished') { await room.ctx.storage.put({ players }); return; }
+  if (r.status === 'finished') { room.write({ players }); return; }
   players[color].graceDeadline = Date.now() + GRACE_MS;
 
-  if (r.get('status') === 'waiting') {
-    await room.ctx.storage.put({ players, graceDeadline: earliestGrace(players) });
+  if (r.status === 'waiting') {
+    room.write({ players, graceDeadline: earliestGrace(players) });
     await room.rescheduleAlarm();
     room.broadcast(lobbyMsg(players));
     return;
   }
 
   // 시작한 판: 유예 동안 멈춘다. 유예가 지나면 expireSeats가 이 자리를 뺀다.
-  await room.ctx.storage.put({ players, status: 'paused', graceDeadline: earliestGrace(players) });
+  room.write({ players, status: 'paused', graceDeadline: earliestGrace(players) });
   await room.rescheduleAlarm();
   room.broadcast({ type: 'opponent', event: 'left', seat: color });
   room.broadcast({ type: 'status', status: 'paused', endsAt: earliestGrace(players) });
 }
 
 // ─── 판 중 나감·유예 만료·재대결 ─────────────────────────────
-const KEYS = ['players', 'status', 'turn', 'seq', 'state', 'rule', 'first', 'rematchReady', 'heldCard', 'result', 'pending'];
-
-async function load(room) {
-  const r = await room.ctx.storage.get(KEYS);
-  return Object.fromEntries(KEYS.map((k) => [k, r.get(k)]));
-}
-
-async function save(room, r) {
-  await room.ctx.storage.put({
+function save(room, r) {
+  room.write({
     players: r.players, status: r.status, turn: r.turn, seq: r.seq ?? 0, state: r.state,
     first: r.first ?? null, rematchReady: r.rematchReady ?? {}, heldCard: r.heldCard ?? null,
     graceDeadline: r.status === 'finished' ? null : earliestGrace(r.players), result: r.result ?? null, pending: r.pending ?? null, ...activity(),
@@ -217,12 +210,12 @@ export async function leave(room, ws) {
   if (!color) return;
   ws.serializeAttachment(null);
   const msgs = await room.ctx.blockConcurrencyWhile(async () => {
-    const r = await load(room);
+    const r = room.read();
     if (!r.players?.[color]) return [];
     let out;
     if (r.status === 'waiting') { r.players[color] = null; out = [lobbyMsg(r.players)]; }
     else out = removeSeat(r, color, toLobby);
-    await save(room, r);
+    save(room, r);
     return out;
   });
   for (const m of msgs) sendOthers(room, ws, m);
@@ -233,9 +226,9 @@ export async function leave(room, ws) {
 // 알람: 유예가 지난 자리를 뺀다(로비면 자리만 비운다). 방 만료는 room.js 공통 코드가 한다.
 export async function expireSeats(room, now) {
   const msgs = await room.ctx.blockConcurrencyWhile(async () => {
-    const r = await load(room);
+    const r = room.read();
     if (!r.players) return [];
-    if (r.status === 'finished') { await room.ctx.storage.put({ graceDeadline: null }); return []; }
+    if (r.status === 'finished') { room.write({ graceDeadline: null }); return []; }
     const due = Y.activeSeats(r.players).filter((s) =>
       !r.players[s].connected && r.players[s].graceDeadline != null && r.players[s].graceDeadline <= now);
     if (!due.length) return [];
@@ -246,7 +239,7 @@ export async function expireSeats(room, now) {
       else out.push(...removeSeat(r, s, toFinished));
     }
     if (r.status === 'waiting') out.push(lobbyMsg(r.players));
-    await save(room, r);
+    save(room, r);
     return out;
   });
   for (const m of msgs) room.broadcast(m);
@@ -256,11 +249,11 @@ export async function rematch(room, ws) {
   const { color } = ws.deserializeAttachment() ?? {};
   if (!color) return;
   const started = await room.ctx.blockConcurrencyWhile(async () => {
-    const r = await load(room);
+    const r = room.read();
     if (!r.players?.[color] || (r.status !== 'playing' && !r.result)) return false;
     r.rematchReady = { ...(r.rematchReady ?? {}), [color]: true };
     const msg = readyAll(r) ? startRematch(r) : null;
-    await save(room, r);
+    save(room, r);
     return msg;
   });
   if (started === false) return;
@@ -273,15 +266,15 @@ export async function rematch(room, ws) {
 // 둘 다 차례를 넘기지 않고 seq만 올린다(onThrow와 같다). 난수는 서버가 뽑는다.
 async function dokkaebiTurn(room, ws, msg, check) {
   const { color } = ws.deserializeAttachment() ?? {};
-  const r = await room.ctx.storage.get(['turn', 'seq', 'state', 'rule', 'status', 'pending']);
-  const seq = r.get('seq') ?? 0, turn = r.get('turn');
-  const reject = (reason) => room.send(ws, { type: 'rejected', reason, state: r.get('state'), seq, turn });
-  if (!color || r.get('status') !== 'playing') return reject('NOT_PLAYING');
-  if (r.get('rule') !== 'dokkaebi') return reject('NOT_DOKKAEBI');
+  const r = room.read();
+  const seq = r.seq ?? 0, turn = r.turn;
+  const reject = (reason) => room.send(ws, { type: 'rejected', reason, state: r.state, seq, turn });
+  if (!color || r.status !== 'playing') return reject('NOT_PLAYING');
+  if (r.rule !== 'dokkaebi') return reject('NOT_DOKKAEBI');
   if (msg.seq !== seq + 1) return reject('SEQ_MISMATCH');
   if (color !== turn) return reject('NOT_YOUR_TURN');
-  const state = r.get('state');
-  if (r.get('pending') || (msg.type === 'draw' ? state?.pouch == null : !Y.canThrow(state))) return reject('BAD_PHASE');
+  const state = r.state;
+  if (r.pending || (msg.type === 'draw' ? state?.pouch == null : !Y.canThrow(state))) return reject('BAD_PHASE');
   const fail = check?.();
   if (fail) return reject(fail);
   return { seq: seq + 1, turn };
@@ -292,7 +285,7 @@ export async function flick(room, ws, msg) {
   if (!ok) return;
   const { vx, vy } = Dk.wobble(msg.vx, msg.vy, rand(), rand());
   const pending = { type: 'flick', vx, vy, result: Dk.simulate(vx, vy).result, ...ok };
-  await room.ctx.storage.put({ seq: ok.seq, pending, ...activity() });
+  room.write({ seq: ok.seq, pending, ...activity() });
   room.broadcast(pending);
   await room.rescheduleAlarm();
 }
@@ -301,9 +294,9 @@ export async function draw(room, ws, msg) {
   const ok = await dokkaebiTurn(room, ws, msg);
   if (!ok) return;
   // 판이 움직이지 않았는데 또 열면(새로고침 등) 같은 주머니다: 같은 카드를 다시 준다(다시 뽑기 방지)
-  const held = await room.ctx.storage.get('heldCard');
+  const held = room.read().heldCard;
   const card = held && held.seq === ok.seq - 1 ? held.card : Dk.drawCard(rand());
-  await room.ctx.storage.put({ seq: ok.seq, heldCard: { seq: ok.seq, card }, pending: null, ...activity() });
+  room.write({ seq: ok.seq, heldCard: { seq: ok.seq, card }, pending: null, ...activity() });
   room.broadcast({ type: 'card', card, ...ok });
   await room.rescheduleAlarm();
 }

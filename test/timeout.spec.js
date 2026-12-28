@@ -72,8 +72,8 @@ describe('턴 타임아웃', () => {
     await a.next();
 
     const stub = env.ROOM.get(env.ROOM.idFromName(code));
-    await runInDurableObject(stub, async (_instance, state) => {
-      const turnDeadline = await state.storage.get('turnDeadline');
+    await runInDurableObject(stub, async (instance) => {
+      const turnDeadline = instance.read().turnDeadline;
       expect(turnDeadline).toBeGreaterThanOrEqual(before + 29_000);
       expect(turnDeadline).toBeLessThanOrEqual(before + 31_000);
     });
@@ -83,8 +83,8 @@ describe('턴 타임아웃', () => {
     const { code, a, b } = await setup();
 
     const stub = env.ROOM.get(env.ROOM.idFromName(code));
-    await runInDurableObject(stub, async (instance, state) => {
-      await state.storage.put({ turnDeadline: Date.now() - 1 });
+    await runInDurableObject(stub, async (instance) => {
+      instance.write({ turnDeadline: Date.now() - 1 });
       await instance.alarm();
     });
 
@@ -99,9 +99,9 @@ describe('턴 타임아웃', () => {
   it('타이머를 지원하지 않는 게임(체스)은 정원이 차도 turnDeadline을 설정하지 않는다', async () => {
     const { code } = await setup('chess');
     const stub = env.ROOM.get(env.ROOM.idFromName(code));
-    await runInDurableObject(stub, async (_instance, state) => {
-      expect(await state.storage.get('turnDeadline')).toBeNull();
-      expect(await state.storage.get('status')).toBe('playing');
+    await runInDurableObject(stub, async (instance) => {
+      expect(instance.read().turnDeadline).toBeNull();
+      expect(instance.read().status).toBe('playing');
     });
   });
 
@@ -111,15 +111,15 @@ describe('턴 타임아웃', () => {
     await a.next();
 
     const stub = env.ROOM.get(env.ROOM.idFromName(code));
-    await runInDurableObject(stub, async (_instance, state) => {
-      expect(await state.storage.get('turnDeadline')).toBeNull();
+    await runInDurableObject(stub, async (instance) => {
+      expect(instance.read().turnDeadline).toBeNull();
     });
   });
 
   it('paused 상태면 턴 시간이 지나도 턴을 넘기지 않는다', async () => {
     const stub = env.ROOM.get(env.ROOM.idFromName('TO5'));
-    await runInDurableObject(stub, async (instance, state) => {
-      await state.storage.put({
+    await runInDurableObject(stub, async (instance) => {
+      instance.write({
         initialized: true,
         status: 'paused',
         turn: 'black',
@@ -133,8 +133,8 @@ describe('턴 타임아웃', () => {
         },
       });
       await instance.alarm();
-      expect(await state.storage.get('turn')).toBe('black');
-      expect(await state.storage.get('seq')).toBe(0);
+      expect(instance.read().turn).toBe('black');
+      expect(instance.read().seq).toBe(0);
     });
   });
 });

@@ -135,9 +135,9 @@ async function playing(n) {
 
 async function rolled(n) {
   const room = await playing(n);
-  await runInDurableObject(env.ROOM.get(env.ROOM.idFromName(room.code)), async (_, st) => {
-    const state = await st.storage.get('state');
-    await st.storage.put('state', { ...state, results: [{ v: 1, name: '도' }], canThrow: false, phase: 'selectToken' });
+  await runInDurableObject(env.ROOM.get(env.ROOM.idFromName(room.code)), async (instance) => {
+    const state = instance.read().state;
+    instance.write({ state: { ...state, results: [{ v: 1, name: '도' }], canThrow: false, phase: 'selectToken' } });
   });
   return room;
 }
@@ -197,8 +197,8 @@ describe('윷놀이 4인 방: 유예 만료', () => {
 
   it('차례인 사람의 유예가 만료되면 다음 사람 차례, 저장된 결과는 비워진다', async () => {
     const stub = env.ROOM.get(env.ROOM.idFromName('YUTALARM1'));
-    await runInDurableObject(stub, async (instance, st) => {
-      await st.storage.put({
+    await runInDurableObject(stub, async (instance) => {
+      instance.write({
         ...base(),
         players: {
           black: { token: 'a', connected: true },
@@ -208,19 +208,19 @@ describe('윷놀이 4인 방: 유예 만료', () => {
         },
       });
       await instance.alarm();
-      expect(await st.storage.get('turn')).toBe('green');
-      expect(await st.storage.get('status')).toBe('playing');
-      const s = await st.storage.get('state');
+      expect(instance.read().turn).toBe('green');
+      expect(instance.read().status).toBe('playing');
+      const s = instance.read().state;
       expect(s.results).toEqual([]);
       expect(s.seats).toEqual(['black', 'green']);
-      expect((await st.storage.get('players')).white).toBeNull();
+      expect(instance.read().players.white).toBeNull();
     });
   });
 
   it('유예 만료로 1명만 남으면 finished', async () => {
     const stub = env.ROOM.get(env.ROOM.idFromName('YUTALARM2'));
-    await runInDurableObject(stub, async (instance, st) => {
-      await st.storage.put({
+    await runInDurableObject(stub, async (instance) => {
+      instance.write({
         ...base(),
         players: {
           black: { token: 'a', connected: true },
@@ -229,27 +229,27 @@ describe('윷놀이 4인 방: 유예 만료', () => {
         },
       });
       await instance.alarm();
-      expect(await st.storage.get('status')).toBe('finished');
+      expect(instance.read().status).toBe('finished');
     });
   });
 
   it('끝난 판은 지난 유예 마감을 지워 알람이 다시 깨지 않게 한다', async () => {
     const stub = env.ROOM.get(env.ROOM.idFromName('YUTALARM4'));
     await runInDurableObject(stub, async (instance, st) => {
-      await st.storage.put({
+      instance.write({
         ...base(), status: 'finished',
         players: { black: { token: 'a', connected: false, graceDeadline: Date.now() - 1 }, white: null, green: null, yellow: null },
       });
       await instance.alarm();
-      expect(await st.storage.get('graceDeadline')).toBeNull();
+      expect(instance.read().graceDeadline).toBeNull();
       expect(await st.storage.getAlarm()).toBeGreaterThan(Date.now() + 60_000); // 방 만료 시각으로 잡힌다
     });
   });
 
   it('마감 전인 자리는 그대로 둔다', async () => {
     const stub = env.ROOM.get(env.ROOM.idFromName('YUTALARM3'));
-    await runInDurableObject(stub, async (instance, st) => {
-      await st.storage.put({
+    await runInDurableObject(stub, async (instance) => {
+      instance.write({
         ...base(),
         players: {
           black: { token: 'a', connected: true },
@@ -258,8 +258,8 @@ describe('윷놀이 4인 방: 유예 만료', () => {
         },
       });
       await instance.alarm();
-      expect(await st.storage.get('turn')).toBe('white');
-      expect((await st.storage.get('players')).white).not.toBeNull();
+      expect(instance.read().turn).toBe('white');
+      expect(instance.read().players.white).not.toBeNull();
     });
   });
 });
