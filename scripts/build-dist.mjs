@@ -7,7 +7,7 @@ const OUT = join(ROOT, 'dist');
 
 const COPY_DIRS = ['en', 'og', 'adapters'];                       // 통째로 복사할 디렉터리
 const COPY_EXT = ['.html', '.css', '.js', '.mjs', '.svg', '.png', '.xml', '.txt'];
-const COPY_EXACT = ['_headers'];                                  // 확장자 없는 파일
+const COPY_EXACT = ['_headers', '_redirects'];                    // 확장자 없는 파일
 const EXCLUDE_FILES = ['build-en.js', 'vitest.config.mjs'];       // 빌드·테스트 도구는 배포 대상 아님
 
 async function copyDir(src, dest) {

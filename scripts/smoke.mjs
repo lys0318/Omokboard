@@ -93,6 +93,31 @@ try {
   failed++;
 }
 
+// 다른 페이지로 합친 글의 옛 주소는 쿼리를 유지한 채 옮겨 간 곳으로 301 (_redirects)
+const MOVED = [
+  ['/yut-guide', '/yut'], ['/en/alkkagi-guide', '/en/alkkagi'], ['/korean-games.html', '/yut'],
+  ['/brain-training', '/free-board-games'], ['/omok-guide', '/omok'], ['/en/ladder-guide', '/en/ladder'],
+  ['/2048-guide.html', '/2048'], ['/en/tictactoe-guide', '/en/tictactoe'], ['/en/chess-openings', '/en/chess'],
+  ['/ladder-uses', '/ladder'],
+].map(([from, to]) => [root + from + '?x=1', to + '?x=1']);
+// www는 Cloudflare 대시보드의 Redirect Rule이 정본으로 보낸다. 배포된 사이트에서만 볼 수 있다.
+if (root === 'https://omokboard.com') MOVED.push(['https://www.omokboard.com/omok?x=1', root + '/omok?x=1']);
+for (const [from, to] of MOVED) {
+  try {
+    const res = await fetch(from, { redirect: 'manual' });
+    const location = res.headers.get('location');
+    if (res.status === 301 && new URL(location, from).href === new URL(to, root).href) {
+      console.log(`ok   ${from} -> ${to}`);
+    } else {
+      console.error(`FAIL ${from} -> status ${res.status}, location ${location}`);
+      failed++;
+    }
+  } catch (err) {
+    console.error(`FAIL ${from} -> ${err.message}`);
+    failed++;
+  }
+}
+
 if (failed > 0) {
   console.error(`\n${failed}개 실패`);
   process.exit(1);

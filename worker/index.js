@@ -2,48 +2,11 @@ import { error, limitRequest, readRoom } from './guards.mjs';
 import { generateCode } from './code.js';
 export { RoomDO } from './room.js';
 
-// 합친 글: 옛 경로 → 새 경로
-const MOVED = {
-  '/yut-guide': '/yut',
-  '/alkkagi-guide': '/alkkagi',
-  '/korean-games': '/yut',
-  '/game-recommendations': '/free-board-games',
-  '/board-games-for-kids': '/free-board-games',
-  '/brain-training': '/free-board-games',
-  '/ladder-uses': '/ladder',
-  '/chess-openings': '/chess',
-  // 공략 본문을 게임 페이지 아래로 합침 (2026-11-17)
-  '/omok-guide': '/omok',
-  '/connect4-guide': '/connect4',
-  '/reversi-guide': '/reversi',
-  '/dots-guide': '/dots',
-  '/chess-guide': '/chess',
-  '/tictactoe-guide': '/tictactoe',
-  '/sudoku-guide': '/sudoku',
-  '/minesweeper-guide': '/minesweeper',
-  '/2048-guide': '/2048',
-  '/ladder-guide': '/ladder',
-};
-
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    // www는 정본 주소로 301 (같은 사이트가 두 주소로 색인되지 않게)
-    if (url.hostname === 'www.omokboard.com') {
-      url.hostname = 'omokboard.com';
-      return Response.redirect(url.toString(), 301);
-    }
-
-    // 다른 페이지로 합친 글의 옛 주소는 내용이 옮겨 간 곳으로 301 (영어판 /en/ 접두어 유지)
-    const en = url.pathname.startsWith('/en/') ? '/en' : '';
-    const movedTo = MOVED[url.pathname.slice(en.length).replace(/\.html$/, '')];
-    if (movedTo) {
-      url.pathname = en + movedTo;
-      return Response.redirect(url.toString(), 301);
-    }
-
-    // /api 외의 경로는 정적 자산이 처리한다.
+    // /api 외의 경로는 정적 자산이 먼저 처리한다. 여기까지 오는 것은 없는 주소뿐이라 404 페이지를 준다.
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
 
     const origin = request.headers.get('Origin');

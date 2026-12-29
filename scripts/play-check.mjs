@@ -1,8 +1,10 @@
 // 실제 브라우저 자동 대국: dist/를 시험 서버로 띄우고 크롬(휴대폰 크기)에서 게임마다 진짜로 눌러 한 판씩 둔다.
 // 가짜 화면 점검(replay-check 등)이 못 잡는 것을 본다: 게임이 겹쳐 돎, 버튼을 다른 것이 덮음, 판과 그림이 다름, 온라인 두 화면이 어긋남.
 // 실행: node scripts/build-dist.mjs && node scripts/play-check.mjs [이름 일부]   (main 푸시 때 .githooks/pre-push가 자동 실행)
+import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import wrangler from 'wrangler';
 
@@ -318,7 +320,9 @@ const jobs = GAMES.flatMap((g) => Object.keys(g[3]).map((kind) => [g, kind]))
   .filter(([g, kind]) => `${g[0]} ${g[1]} ${kind}`.includes(process.argv[2] ?? ''))
   .sort((a, b) => (b[1] === 'online') - (a[1] === 'online')); // 오래 걸리는 온라인부터
 const total = jobs.length;
-let failed = 0;
+// 화면 없이 되는 확인(주요 페이지·옛 주소 이동·404)을 같은 서버로 먼저 한다
+const smoke = await new Promise((done) => spawn(process.execPath, [fileURLToPath(new URL('smoke.mjs', import.meta.url)), base], { stdio: ['ignore', 'ignore', 'inherit'] }).on('close', done));
+let failed = smoke === 0 ? 0 : 1;
 await Promise.all(Array.from({ length: Math.min(PARALLEL, total) }, async () => {
   const browser = await chromium.launch({ channel: 'chrome' }); // 줄마다 따로 띄운다: 하나에 몰면 그리기가 밀려 몇 배 느려진다
   for (let job; (job = jobs.shift());) {

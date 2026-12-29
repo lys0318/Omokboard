@@ -9,10 +9,9 @@
     "binding": "ASSETS",
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "404-page",
-    // www → omokboard.com 301을 워커에서 하려면 모든 요청이 워커를 먼저 거쳐야 한다.
-    // ponytail: 정적 파일 요청도 워커 호출로 집계된다(무료 한도 하루 10만). 방문자가 하루 수천 명을
-    // 넘으면 이 줄을 지우고 Cloudflare 대시보드의 Redirect Rule로 www를 옮길 것.
-    "run_worker_first": true
+    // 워커를 거친 요청만 무료 한도(하루 10만)에 잡히므로 /api만 워커로 보낸다. 정적 파일은 무제한이다.
+    // www → omokboard.com 301은 Cloudflare 대시보드의 Redirect Rule이 한다. 그 규칙을 지우면 www로 사이트 사본이 열린다.
+    "run_worker_first": ["/api/*"]
   },
   "ratelimits": [
     { "name": "CREATE_LIMIT", "namespace_id": "41001", "simple": { "limit": 20, "period": 60 } },
