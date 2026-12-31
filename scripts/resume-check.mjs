@@ -57,7 +57,7 @@ function open(page, disk, { lang = 'ko', mat } = {}) {
   const document = { hidden: false, getElementById: (id) => els[id] ?? null, createElement: () => new El(), addEventListener: listen(doc),
     querySelector: (s) => root.querySelector(s), querySelectorAll: (s) => root.querySelectorAll(s) };
   const window = { innerWidth: 390, i18n: { t: (k) => k, getLang: () => lang }, addEventListener: listen(win), location: {} };
-  const context = { ...alkkagiCore, ...yutRules, YutFlick, document, window, console: { ...console, error() {} }, Date: { now: () => clock.now }, localStorage: disk,
+  const context = { ...alkkagiCore, ...yutRules, YutFlick, document, window, getComputedStyle: () => ({}), console: { ...console, error() {} }, Date: { now: () => clock.now }, localStorage: disk,
     setTimeout: later, clearTimeout: cancel, setInterval: (fn, ms) => later(fn, ms, ms), clearInterval: cancel, requestAnimationFrame: (fn) => later(fn, 16), cancelAnimationFrame: cancel };
   if (mat) context.YutMat = mat;
   const ctx = vm.createContext(context);

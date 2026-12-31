@@ -108,7 +108,7 @@ class AlkkagiGame extends AlkkagiPhysics {
         this.H = BOARD_SIZE;   // fixed game coordinates so mobile and desktop play identically
         this.canvas.width  = this.W;
         this.canvas.height = this.H;
-        // 화면에 보이는 크기는 CSS(부모 너비, 최대 560px)가 정한다. innerWidth로 정하면
+        // 화면에 보이는 크기는 CSS(560px나 --grow, 부모 너비까지)가 정한다. innerWidth로 정하면
         // 모바일에서 내용이 넘칠 때 innerWidth가 화면보다 커져 판이 오히려 더 커진다.
         this.draw();
     }

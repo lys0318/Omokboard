@@ -316,10 +316,45 @@ async function run(browser, [label, page, name, paths, overlay, replay], kind, b
   }
 }
 
+// 컴퓨터 화면: 판이 화면 높이에 맞게 커졌나, 옆 광고가 게임이나 화면 끝에 닿지 않나. 창 크기를 바꿔 가며 본다. [판, 1920×945에서 최소 폭]
+const BOARD = { yut: ['#yut-canvas', 590], alkkagi: ['#alkkagi-canvas', 590] };
+async function desktop(browser, [label, page, , paths]) {
+  const bad = [], ctx = await browser.newContext({ viewport: { width: 1280, height: 627 }, locale: 'ko-KR' });
+  try {
+    await ctx.route((u) => u.origin !== base, (r) => r.abort());
+    const p = await ctx.newPage();
+    p.setDefaultTimeout(30000);
+    await p.goto(`${base}/${page}`, { waitUntil: 'load' });
+    for (const s of paths.local) await p.locator(s).click();
+    for (const [width, height] of [[1280, 627], [1920, 945]]) {
+      await p.setViewportSize({ width, height });
+      bad.push(...(await p.evaluate(async ([sel, min]) => {
+        for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+        const out = [], stage = document.querySelector('.game-stage.playing'), box = (e) => e.getBoundingClientRect();
+        if (sel) {
+          const b = box(document.querySelector(sel));
+          if (b.height > innerHeight - 8) out.push(`판(${Math.round(b.height)})이 화면보다 큼`);
+          if (innerWidth === 1920 && b.width < min) out.push(`판이 ${Math.round(b.width)}로 작음(최소 ${min})`);
+        }
+        const ad = document.querySelector('.ad-side');
+        if (ad && stage.contains(ad)) {
+          const a = box(ad), edge = Math.max(...[...stage.children].filter((e) => e !== ad).map(box).filter((r) => r.width).map((r) => r.right));
+          if (a.left - edge < 24) out.push(`옆 광고가 게임에서 ${Math.round(a.left - edge)}px밖에 안 떨어짐`);
+          if (a.right > document.documentElement.clientWidth) out.push('옆 광고가 화면 밖으로 잘림');
+        }
+        return out;
+      }, BOARD[page] ?? [])).map((m) => `${width}×${height}: ${m}`));
+    }
+  } catch (e) { bad.push(e.message.split('\n')[0]); }
+  await ctx.close();
+  if (bad.length) { failed++; console.error(`FAIL ${label} 컴퓨터 화면 — ${bad.join('\n     ')}`); }
+}
+
 const jobs = GAMES.flatMap((g) => Object.keys(g[3]).map((kind) => [g, kind]))
   .filter(([g, kind]) => `${g[0]} ${g[1]} ${kind}`.includes(process.argv[2] ?? ''))
   .sort((a, b) => (b[1] === 'online') - (a[1] === 'online')); // 오래 걸리는 온라인부터
 const total = jobs.length;
+const screens = [...new Set(jobs.map(([g]) => g))];
 // 화면 없이 되는 확인(주요 페이지·옛 주소 이동·404)을 같은 서버로 먼저 한다
 const smoke = await new Promise((done) => spawn(process.execPath, [fileURLToPath(new URL('smoke.mjs', import.meta.url)), base], { stdio: ['ignore', 'ignore', 'inherit'] }).on('close', done));
 let failed = smoke === 0 ? 0 : 1;
@@ -330,6 +365,7 @@ await Promise.all(Array.from({ length: Math.min(PARALLEL, total) }, async () => 
     if (bad.length) { failed++; console.error(`FAIL ${name} — ${[...new Set(bad)].join('\n     ')}`); }
     else console.log(`ok   ${name}: ${done} (${((Date.now() - t) / 1000).toFixed(1)}초)`);
   }
+  for (let g; (g = screens.shift());) await desktop(browser, g);
   await browser.close();
 }));
 await server.dispose();

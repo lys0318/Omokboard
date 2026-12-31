@@ -42,6 +42,12 @@
 
     --board-size: min(90vw, 600px);
     --cell-size: calc(var(--board-size) / 15);
+    --grow: 0px;
+}
+/* 큰 화면에서 판이 커질 수 있는 크기(윷놀이·알까기). 차례·버튼까지 한 화면에 들어오는 만큼(최대 560px),
+   그보다 크게는 판 아래 광고까지 함께 보일 때만 720px까지. svh라서 주소창이 접혀도 판이 흔들리지 않는다 */
+@supports (height: 1svh) {
+    :root { --grow: min(max(min(100svh - 15rem, 560px), 100svh - 22rem), 720px); }
 }
 
 body[data-cat="brain"] { --cat: var(--pop-blue); }
@@ -782,6 +788,12 @@ body[data-cat="solo"] .mode-btn:hover .mode-icon { color: #b8860b; } /* 노랑�
 .game-stage { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.6rem; scroll-margin-top: 0.5rem; }
 /* 틱택토는 판이 작아 영역이 짧다 → 모드 고르기 카드가 열려 있는 동안만 영역을 늘린다 */
 .game-stage:has(> #ttt-mode-overlay:not(.hidden)) { min-height: 620px; }
+/* 게임 옆 광고(adfit.js). 스크롤을 따라다니면 애드핏 규정 위반이라 게임 칸에 붙여 두고,
+   끌어서 쏘는 게임에서 잘못 누르지 않게 게임 칸(가운데 736px) 바깥으로 띄운다 */
+.ad-side { display: none; }
+@media (min-width: 1200px) and (min-height: 501px) {
+    .ad-side { display: block; position: absolute; top: 0; left: calc(50% + 368px + min(6rem, 50vw - 568px)); width: 160px; }
+}
 .game-mode-overlay {
     position: absolute;
     inset: 0;
